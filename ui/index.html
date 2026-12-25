@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Catur Pro Desktop — Stockfish NNUE</title>
+<style>
+  :root {
+    --bg-app: #161512;
+    --bg-panel: #21201d;
+    --bg-card: #2a2926;
+    --bg-card-hover: #33322e;
+    --border: #383631;
+    --text-main: #f0eee9;
+    --text-muted: #9f9b93;
+    --accent: #81b64c;
+    --accent-hover: #93c95b;
+    --accent-blue: #4ea1f3;
+    --danger: #ca3431;
+    --warn: #e58f2a;
+    --sq-light: #ebecd0;
+    --sq-dark: #739552;
+    --sq-sel: rgba(246, 246, 105, 0.72);
+    --sq-last-light: #f5f682;
+    --sq-last-dark: #b9ca43;
+    --board-size: min(76vh, 660px);
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg-app); color: var(--text-main);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Top Bar */
+  .topbar {
+    height: 52px; padding: 0 18px;
+    background: #1b1a17; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px;
+    letter-spacing: 0.2px;
+  }
+  .brand-badge {
+    background: linear-gradient(135deg, #81b64c, #4e8a26);
+    color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 700;
+  }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  .engine-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .engine-pill:hover { background: var(--bg-card-hover); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 8px rgba(129, 182, 76, 0.7); }
+
+  .btn {
+    background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: all 0.14s ease;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: #504d46; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent); color: #12170d; border-color: transparent;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-blue {
+    background: #2b6cb0; color: #fff; border-color: transparent;
+  }
+  .btn-blue:hover:not(:disabled) { background: #357dc9; }
+  .btn-danger {
+    background: #9c2b28; color: #fff; border-color: transparent;
+  }
+  .btn-danger:hover:not(:disabled) { background: #b8322f; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+  /* Main Workspace */
+  .workspace {
+    height: calc(100vh - 52px);
+    display: grid;
+    grid-template-columns: 1fr 410px;
+    gap: 16px;
+    padding: 14px 18px;
+    overflow: hidden;
+  }
+
+  /* Left Board Area */
+  .board-stage {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-width: 0; position: relative;
+  }
+  .player-strip {
+    width: calc(var(--board-size) + 34px);
+    max-width: 100%;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 4px; font-size: 13px;
+  }
+  .player-strip.no-eval { width: var(--board-size); }
+  .player-id { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 6px;
+    display: grid; place-items: center; font-size: 15px;
+    background: var(--bg-card); border: 1px solid var(--border);
+  }
+  .turn-pill {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(129, 182, 76, 0.2); color: #a7db72; display: none;
+  }
+  .turn-pill.active { display: inline-block; }
+  .captured-row { display: flex; align-items: center; gap: 1px; min-height: 20px; }
+  .captured-row img { width: 17px; height: 17px; opacity: 0.92; }
+
+  .board-row {
+    display: flex; align-items: stretch; gap: 10px;
+    position: relative;
+  }
+
+  /* Eval Bar (Only visible in Review Mode) */
+  .eval-bar-wrap {
+    width: 24px; height: var(--board-size);
+    background: #2b2926; border-radius: 6px; overflow: hidden;
+    position: relative; border: 1px solid #3c3a35;
+    display: none; flex-shrink: 0;
+  }
+  .eval-bar-wrap.visible { display: block; }
+  .eval-fill-white {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 50%; background: #f0eee9;
+    transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .eval-bar-wrap.flipped .eval-fill-white {
+    bottom: auto; top: 0;
+  }
+  .eval-score-label {
+    position: absolute; left: 0; right: 0; text-align: center;
+    font-size: 9.5px; font-weight: 800; padding: 3px 1px; z-index: 2;
+    pointer-events: none;
+  }
+  .eval-score-label.top { top: 2px; color: #eceae4; text-shadow: 0 1px 2px #000; }
+  .eval-score-label.bottom { bottom: 2px; color: #1a1917; }
+
+  /* Chessboard */
+  .board-shell {
+    position: relative;
+    width: var(--board-size); height: var(--board-size);
+    border-radius: 6px; overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+    border: 2px solid #32302b;
+    flex-shrink: 0;
+  }
+  .board-shell.shake {
+    animation: boardShake 0.32s ease;
+  }
+  @keyframes boardShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    45% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+  }
+
+  .board-grid {
+    width: 100%; height: 100%;
+    display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    position: relative;
+  }
+  .sq {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .sq.light { background: var(--sq-light); }
+  .sq.dark { background: var(--sq-dark); }
+  .sq.last-move.light { background: var(--sq-last-light); }
+  .sq.last-move.dark { background: var(--sq-last-dark); }
+  .sq.selected { box-shadow: inset 0 0 0 4px rgba(246, 232, 62, 0.9); background: var(--sq-sel) !important; }
+  .sq.in-check {
+    background: radial-gradient(circle, rgba(255,40,40,0.92) 0%, rgba(200,20,20,0.65) 55%, transparent 80%), var(--sq-dark);
+  }
+  .sq.hint-from, .sq.hint-to {
+    box-shadow: inset 0 0 0 4px rgba(78, 161, 243, 0.95);
+  }
+
+  .coord-rank {
+    position: absolute; top: 2px; left: 4px; font-size: 11px; font-weight: 700; pointer-events: none;
+  }
+  .coord-file {
+    position: absolute; bottom: 1px; right: 4px; font-size: 11px; font-weight: 700; pointer-events: none;
+  }
+  .sq.light .coord-rank, .sq.light .coord-file { color: #739552; }
+  .sq.dark .coord-rank, .sq.dark .coord-file { color: #ebecd0; }
+
+  .piece {
+    width: 88%; height: 88%; z-index: 3;
+    pointer-events: none;
+    transition: transform 0.12s ease;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.28));
+  }
+  .sq.drag-origin .piece { opacity: 0.25; }
+
+  .legal-dot {
+    width: 28%; height: 28%; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.22); z-index: 4; pointer-events: none;
+  }
+  .legal-ring {
+    position: absolute; inset: 4px; border-radius: 50%;
+    border: 5px solid rgba(0, 0, 0, 0.22); z-index: 4; pointer-events: none;
+  }
+
+  /* Move Quality Badge on Square (Review Mode ONLY) */
+  .sq-badge {
+    position: absolute; top: -4px; right: -4px;
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #fff;
+    z-index: 12; pointer-events: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+    border: 2px solid #161512;
+  }
+
+  /* SVG Arrows Overlay (Review Mode & Hint) */
+  .arrow-layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 8;
+  }
+
+  /* Floating Animation & Drag Ghost */
+  .anim-piece {
+    position: fixed; z-index: 999; pointer-events: none;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,0.45));
+    will-change: transform;
+  }
+  .particle {
+    position: fixed; width: 7px; height: 7px; border-radius: 50%;
+    pointer-events: none; z-index: 998;
+  }
+
+  .board-footer-bar {
+    width: calc(var(--board-size) + 34px);
+    max-width: 100%;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 6px; gap: 8px;
+  }
+  .board-footer-bar.no-eval { width: var(--board-size); }
+  .opening-tag {
+    font-size: 12px; color: var(--text-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%;
+  }
+  .opening-tag strong { color: #d8c39e; }
+
+  /* Right Sidebar Panel */
+  .side-panel {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: 12px; display: flex; flex-direction: column;
+    overflow: hidden; min-height: 0;
+  }
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr;
+    background: #1a1916; border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    padding: 11px 10px; background: transparent; border: none;
+    color: var(--text-muted); font-size: 13px; font-weight: 700;
+    cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+  }
+  .tab-btn.active { color: var(--text-main); border-bottom-color: var(--accent); background: var(--bg-panel); }
+  .tab-btn:hover:not(.active) { color: #d3d0c9; }
+
+  .tab-content {
+    flex: 1; display: none; flex-direction: column; overflow: hidden; padding: 12px; gap: 10px;
+  }
+  .tab-content.active { display: flex; }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .card-title {
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .form-row { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; }
+  .form-row:last-child { margin-bottom: 0; }
+  .form-row label { font-size: 12px; color: var(--text-muted); min-width: 78px; }
+  select, input[type="number"], input[type="range"], textarea {
+    background: #1b1a17; color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 8px; font-size: 12.5px; font-family: inherit;
+    flex: 1; min-width: 0;
+  }
+  select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+  .mode-pills {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+  }
+  .mode-pill {
+    padding: 7px 6px; border-radius: 8px; border: 1px solid var(--border);
+    background: #1c1b18; color: var(--text-muted); font-size: 12px; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all 0.14s;
+  }
+  .mode-pill.active { background: rgba(129,182,76,0.18); border-color: var(--accent); color: #d7f2b9; }
+
+  /* Status Banner */
+  .status-banner {
+    padding: 9px 12px; border-radius: 9px;
+    background: #1c2418; border: 1px solid #354b27;
+    font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between;
+  }
+  .status-banner.gameover {
+    background: linear-gradient(135deg, #2b2217, #261b18);
+    border-color: #9e6b2b;
+  }
+
+  /* Move List */
+  .moves-box {
+    flex: 1; min-height: 110px; overflow-y: auto;
+    background: #1a1916; border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px;
+  }
+  .moves-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  .moves-table td { padding: 4px 6px; border-radius: 5px; }
+  .moves-table td.num { width: 34px; color: var(--text-muted); font-size: 12px; text-align: right; }
+  .moves-table td.mv {
+    cursor: pointer; font-weight: 600; width: 44%;
+    transition: background 0.12s;
+  }
+  .moves-table td.mv:hover { background: #2c2b27; }
+  .moves-table td.mv.active { background: #3b4b2b; color: #fff; }
+  .mv-tag {
+    display: inline-block; font-size: 10.5px; font-weight: 800;
+    padding: 0 5px; border-radius: 4px; margin-left: 5px; color: #fff;
+  }
+
+  .controls-bar {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .controls-bar .btn { flex: 1; justify-content: center; }
+
+  /* Review Tab Components */
+  .review-scroll {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    padding-right: 2px;
+  }
+  .acc-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .acc-card {
+    background: #1b1a17; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px; text-align: center;
+  }
+  .acc-card.white { border-top: 3px solid #f0eee9; }
+  .acc-card.black { border-top: 3px solid #6b6862; }
+  .acc-val { font-size: 24px; font-weight: 800; color: #fff; line-height: 1.1; }
+  .acc-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .elo-chip {
+    display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; background: #2d2c28; color: #c7dfad;
+  }
+
+  .eval-chart-wrap {
+    background: #1a1916; border: 1px solid var(--border); border-radius: 9px;
+    padding: 6px; position: relative;
+  }
+  #evalChart { width: 100%; height: 96px; display: block; cursor: pointer; }
+
+  .move-detail-card {
+    background: #1d1c19; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px;
+  }
+  .move-detail-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 6px;
+  }
+  .cls-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff;
+  }
+  .explain-text { font-size: 12.5px; line-height: 1.48; color: #dcd9d0; }
+
+  .pv-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+  .pv-item {
+    display: flex; align-items: center; gap: 8px;
+    background: #252420; padding: 6px 8px; border-radius: 6px; font-size: 12px;
+  }
+  .pv-rank {
+    width: 18px; height: 18px; border-radius: 4px; font-size: 11px; font-weight: 800;
+    display: grid; place-items: center; color: #111; flex-shrink: 0;
+  }
+  .pv-eval { font-weight: 800; min-width: 42px; color: #c5e3a5; }
+  .pv-san { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .counts-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .counts-table td { padding: 3px 6px; border-bottom: 1px solid #2a2925; }
+  .counts-table tr:last-child td { border-bottom: none; }
+  .counts-table td.c-num { text-align: center; font-weight: 700; width: 42px; }
+
+  .nav-bar {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+    display: none; align-items: center; justify-content: center; z-index: 1000;
+    backdrop-filter: blur(2px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-panel); border: 1px solid #48453e;
+    border-radius: 14px; width: min(500px, 92vw);
+    padding: 18px 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .modal h3 { margin: 0 0 12px 0; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  .promo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .promo-choice {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 600;
+  }
+  .promo-choice:hover { background: var(--bg-card-hover); border-color: var(--accent); }
+  .promo-choice img { width: 52px; height: 52px; }
+
+  .progress-track {
+    width: 100%; height: 10px; background: #191815; border-radius: 999px;
+    overflow: hidden; border: 1px solid var(--border); margin: 10px 0;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #5c9e31, #9cd966);
+    transition: width 0.2s ease;
+  }
+
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #2b2a26; color: #fff; border: 1px solid #4d4a42;
+    padding: 9px 16px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 2000;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #181714; }
+  ::-webkit-scrollbar-thumb { background: #3b3934; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #524f48; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span style="font-size:21px;">♟️</span>
+    <span>Catur Pro Desktop</span>
+    <span class="brand-badge">STOCKFISH NNUE</span>
+  </div>
+  <div class="top-actions">
+    <div class="engine-pill" id="engineStatusPill" onclick="openEngineModal()" title="Klik untuk atur Stockfish">
+      <span class="dot" id="engineDot"></span>
+      <span id="engineStatusText">Memuat engine...</span>
+    </div>
+    <button class="btn btn-sm" onclick="openPgnModal()">📂 Impor PGN / FEN</button>
+    <button class="btn btn-sm" onclick="exportPgn()">💾 Ekspor PGN</button>
+    <button class="btn btn-sm" onclick="toggleSound()" id="btnSound">🔊 Suara</button>
+    <button class="btn btn-sm" onclick="openEngineModal()">⚙️ Engine</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- LEFT: CHESSBOARD & EVAL BAR -->
+  <div class="board-stage">
+    <div class="player-strip no-eval" id="topPlayerStrip">
+      <div class="player-id">
+        <div class="avatar" id="topAvatar">🤖</div>
+        <span id="topName">Stockfish (Hitam)</span>
+        <span class="turn-pill" id="topTurnPill">Giliran</span>
+      </div>
+      <div class="captured-row" id="topCaptured"></div>
+    </div>
+
+    <div class="board-row">
+      <div class="eval-bar-wrap" id="evalBarWrap">
+        <div class="eval-fill-white" id="evalFillWhite"></div>
+        <div class="eval-score-label top" id="evalLabelTop"></div>
+        <div class="eval-score-label bottom" id="evalLabelBottom">0.0</div>
+      </div>
+
+      <div class="board-shell" id="boardShell">
+        <div class="board-grid" id="boardGrid"></div>
+        <svg class="arrow-layer" id="arrowLayer" viewBox="0 0 800 800"></svg>
+      </div>
+    </div>
+
+    <div class="player-strip no-eval" id="bottomPlayerStrip">
+      <div class="player-id">
+        <div class="avatar" id="bottomAvatar">👤</div>
+        <span id="bottomName">Kamu (Putih)</span>
+        <span class="turn-pill" id="bottomTurnPill">Giliran</span>
+      </div>
+      <div class="captured-row" id="bottomCaptured"></div>
+    </div>
+
+    <div class="board-footer-bar no-eval" id="boardFooterBar">
+      <div class="opening-tag" id="openingTag">Pembukaan: <strong>Posisi Awal</strong></div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn btn-sm" onclick="flipBoard()" title="Putar Papan (F)">🔄 Putar</button>
+        <button class="btn btn-sm" id="btnHint" onclick="requestHint()" title="Minta Saran Stockfish">💡 Saran</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: SIDEBAR PANEL -->
+  <div class="side-panel">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabPlayBtn" onclick="switchTab('play')">⚔️ Bermain</button>
+      <button class="tab-btn" id="tabReviewBtn" onclick="switchTab('review')">📊 Game Review</button>
+    </div>
+
+    <!-- TAB 1: PLAY -->
+    <div class="tab-content active" id="tabPlay">
+      <div class="status-banner" id="statusBanner">
+        <span id="statusText">Giliran Putih melangkah</span>
+        <button class="btn btn-primary btn-sm" id="btnQuickReview" style="display:none;" onclick="openReviewStarter()">🔍 Analisa</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Mode Permainan</div>
+        <div class="mode-pills">
+          <div class="mode-pill active" id="modePvAi" onclick="setGameMode('pvai')">👤 vs AI</div>
+          <div class="mode-pill" id="modePvP" onclick="setGameMode('pvp')">👥 2 Pemain</div>
+          <div class="mode-pill" id="modeAiAi" onclick="setGameMode('aiai')">🤖 vs 🤖</div>
+        </div>
+
+        <div id="cfgPvAi">
+          <div class="form-row">
+            <label>Warna Kamu</label>
+            <select id="humanColor" onchange="onSettingsChanged()">
+              <option value="white">Putih (Jalan Duluan)</option>
+              <option value="black">Hitam</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Kekuatan AI</label>
+            <select id="aiElo">
+              <option value="900">Pemula (~900 Elo)</option>
+              <option value="1250">Santai (~1250 Elo)</option>
+              <option value="1600" selected>Klub (~1600 Elo)</option>
+              <option value="2000">Master (~2000 Elo)</option>
+              <option value="2500">Grandmaster (~2500 Elo)</option>
+              <option value="3200">Stockfish Penuh (Max)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Gaya AI</label>
+            <select id="aiStyle">
+              <option value="balanced" selected>Seimbang</option>
+              <option value="aggressive">🔥 Agresif (Taktis)</option>
+              <option value="solid">🛡️ Solid / Posisional</option>
+              <option value="chaotic">🎲 Nekat / Variatif</option>
+              <option value="gm">🧠 Penuh (GM)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="cfgAiAi" style="display:none;">
+          <div class="form-row">
+            <label>AI Putih</label>
+            <select id="aiWhiteElo">
+              <option value="1400">1400 Elo</option>
+              <option value="1800" selected>1800 Elo</option>
+              <option value="2400">2400 Elo</option>
+              <option value="3200">Max GM</option>
+            </select>
+            <select id="aiWhiteStyle">
+              <option value="aggressive" selected>🔥 Agresif</option>
+              <option value="solid">🛡️ Solid</option>
+              <option value="balanced">Seimbang</option>
+              <option value="chaotic">🎲 Nekat</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>AI Hitam</label>
+            <select id="aiBlackElo">
+              <option value="1400">1400 Elo</option>
+              <option value="1800" selected>1800 Elo</option>
+              <option value="2400">2400 Elo</option>
+              <option value="3200">Max GM</option>
+            </select>
+            <select id="aiBlackStyle">
+              <option value="solid" selected>🛡️ Solid</option>
+              <option value="aggressive">🔥 Agresif</option>
+              <option value="balanced">Seimbang</option>
+              <option value="chaotic">🎲 Nekat</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Kecepatan</label>
+            <select id="aiSpeed">
+              <option value="650">Normal (1x)</option>
+              <option value="260" selected>Cepat (2x)</option>
+              <option value="90">Kilat (4x)</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="btnAiToggle" onclick="toggleAiVsAi()">▶️ Mulai</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="moves-box" id="playMovesBox">
+        <table class="moves-table" id="playMovesTable"></table>
+      </div>
+
+      <div class="controls-bar">
+        <button class="btn" onclick="undoMove()">↩️ Undo</button>
+        <button class="btn" onclick="startNewGame()">🆕 Baru</button>
+        <button class="btn btn-primary" onclick="openReviewStarter()">🔍 Game Review</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: GAME REVIEW (STOCKFISH NNUE + WDL + MULTIPV) -->
+    <div class="tab-content" id="tabReview">
+      <div class="card" id="reviewSetupCard">
+        <div class="card-title">Analisis Akurasi Tinggi (Stockfish NNUE + WDL)</div>
+        <div class="form-row">
+          <label>Kedalaman</label>
+          <select id="reviewDepth">
+            <option value="14">Cepat (Depth 14)</option>
+            <option value="18" selected>Akurat (Depth 18 — Disarankan)</option>
+            <option value="21">Mendalam (Depth 21 — GM Level)</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="btn btn-primary" style="flex:1; justify-content:center;" onclick="runGameReview()">🚀 Jalankan Stockfish Review</button>
+        </div>
+        <div style="font-size:11.5px; color:var(--text-muted); margin-top:7px;">
+          Evaluasi berbasis probabilitas menang <strong>WDL</strong> &amp; <strong>MultiPV Top 3</strong>. Zero lag saat bermain — semua lencana &amp; grafik aktif di mode ini.
+        </div>
+      </div>
+
+      <!-- Review Results Container -->
+      <div class="review-scroll" id="reviewResults" style="display:none;">
+        <div class="acc-grid">
+          <div class="acc-card white">
+            <div style="font-size:11px; color:var(--text-muted); font-weight:700;">PUTIH</div>
+            <div class="acc-val" id="wAccVal">-</div>
+            <div class="acc-sub" id="wAcplVal">ACPL: -</div>
+            <div class="elo-chip" id="wEloVal">Elo ~-</div>
+          </div>
+          <div class="acc-card black">
+            <div style="font-size:11px; color:var(--text-muted); font-weight:700;">HITAM</div>
+            <div class="acc-val" id="bAccVal">-</div>
+            <div class="acc-sub" id="bAcplVal">ACPL: -</div>
+            <div class="elo-chip" id="bEloVal">Elo ~-</div>
+          </div>
+        </div>
+
+        <div class="eval-chart-wrap">
+          <div class="card-title" style="margin-bottom:4px;">
+            <span>Grafik Evaluasi (Klik untuk lompat)</span>
+            <label style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:pointer; text-transform:none;">
+              <input type="checkbox" id="chkMultiArrows" checked onchange="renderBoard()" /> Panah MultiPV
+            </label>
+          </div>
+          <canvas id="evalChart" width="360" height="96"></canvas>
+        </div>
+
+        <div class="move-detail-card" id="moveDetailCard">
+          <div class="move-detail-head">
+            <strong id="detailMoveTitle" style="font-size:14px;">Posisi Awal</strong>
+            <span class="cls-pill" id="detailClsPill" style="background:#4b4944;">-</span>
+          </div>
+          <div class="explain-text" id="detailExplain">Gunakan tombol panah ← / → atau klik grafik untuk menelusuri analisis tiap langkah.</div>
+          <div class="pv-list" id="detailPvList"></div>
+        </div>
+
+        <div class="card" style="padding:8px 10px;">
+          <div class="card-title" style="margin-bottom:5px;">Rekap Kualitas Langkah</div>
+          <table class="counts-table" id="countsTable"></table>
+        </div>
+
+        <div class="moves-box" style="min-height:130px; max-height:190px;">
+          <table class="moves-table" id="reviewMovesTable"></table>
+        </div>
+      </div>
+
+      <div class="nav-bar" id="reviewNavBar" style="display:none;">
+        <button class="btn btn-sm" onclick="jumpReview(0)" title="Awal (Home)">⏮️</button>
+        <button class="btn btn-sm" onclick="stepReview(-1)" title="Sebelumnya (←)">◀️</button>
+        <button class="btn btn-sm" id="btnAutoReplay" onclick="toggleAutoReplay()" title="Putar Otomatis">▶️</button>
+        <button class="btn btn-sm" onclick="stepReview(1)" title="Berikutnya (→)">▶️</button>
+        <button class="btn btn-sm" onclick="jumpReview(9999)" title="Akhir (End)">⏭️</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PROMOTION -->
+<div class="modal-backdrop" id="promoModal">
+  <div class="modal" style="width:360px;">
+    <h3>Pilih Bidak Promosi</h3>
+    <div class="promo-grid" id="promoGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL: ANALYSIS PROGRESS -->
+<div class="modal-backdrop" id="progressModal">
+  <div class="modal" style="width:420px;">
+    <h3>🔍 Stockfish NNUE Sedang Menganalisis...</h3>
+    <div id="progressLabel" style="font-size:13px; color:var(--text-muted);">Menyiapkan engine...</div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">
+      <span id="progressCount">0 / 0 posisi</span>
+      <span id="progressPct">0%</span>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" onclick="cancelGameReview()">Batalkan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORT PGN / FEN -->
+<div class="modal-backdrop" id="pgnModal">
+  <div class="modal">
+    <h3>
+      <span>📂 Impor PGN atau FEN</span>
+      <button class="btn btn-sm" onclick="openPgnFileNative()">📁 Pilih File .pgn</button>
+    </h3>
+    <textarea id="pgnInput" rows="8" placeholder="Tempel PGN dari Chess.com / Lichess di sini, atau tempel string FEN..."></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('pgnModal')">Batal</button>
+      <button class="btn btn-primary" onclick="submitPgnText()">Muat Permainan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ENGINE SETTINGS -->
+<div class="modal-backdrop" id="engineModal">
+  <div class="modal">
+    <h3>⚙️ Pengaturan Stockfish Native</h3>
+    <div class="card" style="margin-bottom:10px;">
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">Engine Terdeteksi:</div>
+      <div id="engModalName" style="font-weight:700; font-size:14px; margin-bottom:4px;">-</div>
+      <div id="engModalPath" style="font-size:11.5px; color:var(--text-muted); word-break:break-all; margin-bottom:8px;">-</div>
+      <button class="btn btn-blue btn-sm" onclick="browseStockfish()">📁 Pilih File stockfish.exe...</button>
+    </div>
+    <div class="form-row">
+      <label style="min-width:120px;">CPU Threads (<span id="lblThreads">2</span>)</label>
+      <input type="range" id="inpThreads" min="1" max="16" value="2" oninput="document.getElementById('lblThreads').textContent=this.value" />
+    </div>
+    <div class="form-row">
+      <label style="min-width:120px;">Hash Memory (MB)</label>
+      <select id="inpHash">
+        <option value="64">64 MB</option>
+        <option value="128" selected>128 MB (Disarankan)</option>
+        <option value="256">256 MB</option>
+        <option value="512">512 MB</option>
+        <option value="1024">1024 MB</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('engineModal')">Tutup</button>
+      <button class="btn btn-primary" onclick="saveEngineSettings()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== INLINE STAUNTON SVG PIECES (100% OFFLINE) ====================
+const PIECE_SVGS = {
+  wK: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#fff" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#fff"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0"/></g></svg>`,
+  wQ: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g></svg>`,
+  wR: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" stroke-linecap="butt"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke-linejoin="miter"/></g></svg>`,
+  wB: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke-linejoin="miter"/></g></svg>`,
+  wN: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#fff"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#fff"/><circle cx="9.5" cy="25.5" r=".5" fill="#000"/><path d="M14.933 15.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5z" fill="#000"/></g></svg>`,
+  wP: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  bK: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#1e1d1b" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#1e1d1b"/><path d="M20 8h5" stroke-linejoin="miter"/><path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9" stroke="#eceae4"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="#eceae4"/></g></svg>`,
+  bQ: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#1e1d1b"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z" fill="#1e1d1b" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" fill="#1e1d1b" stroke-linecap="butt"/><path d="M11 38.5a35 35 1 0 0 23 0" fill="none" stroke-linecap="butt"/><path d="M11 29a35 35 1 0 1 23 0M12.5 31.5h20M11.5 34.5a35 35 1 0 0 22 0M10.5 37.5a35 35 1 0 0 24 0" fill="none" stroke="#eceae4"/></g></svg>`,
+  bR: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12.5 32l1.5-2.5h17l1.5 2.5h-20zM12 36v-4h21v4H12z" fill="#1e1d1b" stroke-linecap="butt"/><path d="M14 29.5v-13h17v13H14z" fill="#1e1d1b" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M14 16.5L11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z" fill="#1e1d1b" stroke-linecap="butt"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17M11 14h23" fill="none" stroke="#eceae4" stroke-width="1" stroke-linejoin="miter"/></g></svg>`,
+  bB: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#1e1d1b" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="#eceae4" stroke-linejoin="miter"/></g></svg>`,
+  bN: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#1e1d1b"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#1e1d1b"/><circle cx="9.5" cy="25.5" r=".5" fill="#eceae4" stroke="#eceae4"/><path d="M14.933 15.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5z" fill="#eceae4" stroke="#eceae4"/><path d="M24.55 10.4l-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34-2.37-4.49-5.79-6.64-9.19-7.16l-.51-.1z" fill="#eceae4" stroke="none"/></g></svg>`,
+  bP: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#1e1d1b" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+};
+const PIECE_IMG_URI = {};
+for (const [k, svg] of Object.entries(PIECE_SVGS)) {
+  PIECE_IMG_URI[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+function fenCharToKey(ch) {
+  const isW = ch === ch.toUpperCase();
+  return (isW ? "w" : "b") + ch.toUpperCase();
+}
+
+// ==================== WEB AUDIO SOUND FX ====================
+let soundOn = true;
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function playTone(freq, dur, type = "sine", gainVal = 0.12, endFreq = null) {
+  if (!soundOn) return;
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + dur);
+    g.gain.setValueAtTime(gainVal, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch (_) {}
+}
+function playMoveSound(mv) {
+  if (!soundOn || !mv) return;
+  if (mv.check) {
+    playTone(540, 0.14, "triangle", 0.15, 320);
+    setTimeout(() => playTone(680, 0.14, "triangle", 0.13), 75);
+  } else if (mv.capture) {
+    playTone(210, 0.11, "sawtooth", 0.13, 90);
+  } else if (mv.castle) {
+    playTone(290, 0.08, "sine", 0.12);
+    setTimeout(() => playTone(370, 0.08, "sine", 0.12), 70);
+  } else {
+    playTone(260, 0.07, "sine", 0.11, 180);
+  }
+}
+
+// ==================== APP STATE ====================
+const FILES = ["a","b","c","d","e","f","g","h"];
+let state = null;
+let flipped = false;
+let gameMode = "pvai"; // pvai | pvp | aiai
+let activeTab = "play"; // play | review
+let selectedSq = null;
+let pendingPromo = null;
+let hintMove = null;
+let aiThinking = false;
+let aiVsAiRunning = false;
+let aiVsAiTimer = null;
+
+// Review state
+let analysisReport = null;
+let reviewPly = 0; // 0 = initial position, 1..N = after ply
+let autoReplayTimer = null;
+
+// Drag state
+let dragState = null;
+
+// ==================== PYWEBVIEW READY ====================
+window.addEventListener("pywebviewready", async () => {
+  const init = await window.pywebview.api.get_initial_state();
+  state = init;
+  updateEngineUI(init.engine);
+  renderAll();
+});
+
+// Fallback check if pywebview is already injected
+document.addEventListener("DOMContentLoaded", () => {
+  buildEmptyBoardDOM();
+  if (window.pywebview && window.pywebview.api) {
+    window.pywebview.api.get_initial_state().then((init) => {
+      state = init;
+      updateEngineUI(init.engine);
+      renderAll();
+    });
+  }
+});
+
+// ==================== BOARD DOM & RENDERING ====================
+function buildEmptyBoardDOM() {
+  const grid = document.getElementById("boardGrid");
+  grid.innerHTML = "";
+  for (let idx = 0; idx < 64; idx++) {
+    const cell = document.createElement("div");
+    cell.className = "sq";
+    cell.dataset.idx = idx;
+    cell.addEventListener("mousedown", onSquareMouseDown);
+    cell.addEventListener("click", onSquareClick);
+    grid.appendChild(cell);
+  }
+}
+
+function parseFenBoard(fen) {
+  const map = {};
+  const rows = fen.split(" ")[0].split("/");
+  for (let r = 0; r < 8; r++) {
+    let f = 0;
+    for (const ch of rows[r]) {
+      if (ch >= "1" && ch <= "8") {
+        f += parseInt(ch, 10);
+      } else {
+        const sq = FILES[f] + (8 - r);
+        map[sq] = ch;
+        f++;
+      }
+    }
+  }
+  return map;
+}
+
+function sqToGridRC(sq) {
+  const fileIdx = FILES.indexOf(sq[0]);
+  const rankIdx = 8 - parseInt(sq[1], 10); // 0 = rank 8, 7 = rank 1
+  return flipped ? { r: 7 - rankIdx, c: 7 - fileIdx } : { r: rankIdx, c: fileIdx };
+}
+
+function gridIdxToSq(idx) {
+  const r = Math.floor(idx / 8);
+  const c = idx % 8;
+  const fileIdx = flipped ? 7 - c : c;
+  const rankNum = flipped ? r + 1 : 8 - r;
+  return FILES[fileIdx] + rankNum;
+}
+
+function getDisplayedFenAndMeta() {
+  if (activeTab === "review" && analysisReport) {
+    if (reviewPly === 0) {
+      return {
+        fen: analysisReport.initial_fen,
+        lastFrom: null,
+        lastTo: null,
+        badge: null,
+        checkSq: null,
+        reviewMove: null,
+      };
+    }
+    const rm = analysisReport.moves[reviewPly - 1];
+    return {
+      fen: rm.fen_after,
+      lastFrom: rm.from,
+      lastTo: rm.to,
+      badge: { sq: rm.to, symbol: rm.symbol, color: rm.badge_color, label: rm.label },
+      checkSq: null,
+      reviewMove: rm,
+    };
+  }
+  const last = state && state.history.length ? state.history[state.history.length - 1] : null;
+  return {
+    fen: state ? state.fen : "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    lastFrom: last ? last.from : null,
+    lastTo: last ? last.to : null,
+    badge: null, // ZERO BADGES DURING LIVE PLAY!
+    checkSq: state ? state.check_square : null,
+    reviewMove: null,
+  };
+}
+
+function renderBoard() {
+  if (!state) return;
+  const inReview = (activeTab === "review" && !!analysisReport);
+  const { fen, lastFrom, lastTo, badge, checkSq, reviewMove } = getDisplayedFenAndMeta();
+  const pieces = parseFenBoard(fen);
+
+  // Toggle eval bar visibility
+  document.getElementById("evalBarWrap").classList.toggle("visible", inReview);
+  document.getElementById("evalBarWrap").classList.toggle("flipped", flipped);
+  ["topPlayerStrip", "bottomPlayerStrip", "boardFooterBar"].forEach(id => {
+    document.getElementById(id).classList.toggle("no-eval", !inReview);
+  });
+
+  // Legal targets for selected square (only in play mode)
+  const legalTargets = new Set();
+  if (!inReview && selectedSq && state.legal_moves[selectedSq]) {
+    for (const m of state.legal_moves[selectedSq]) legalTargets.add(m.to);
+  }
+
+  const cells = document.getElementById("boardGrid").children;
+  for (let idx = 0; idx < 64; idx++) {
+    const cell = cells[idx];
+    const sq = gridIdxToSq(idx);
+    const fIdx = FILES.indexOf(sq[0]);
+    const rNum = parseInt(sq[1], 10);
+    const isLight = (fIdx + rNum) % 2 === 1;
+
+    cell.dataset.sq = sq;
+    cell.className = "sq " + (isLight ? "light" : "dark");
+    if (sq === lastFrom || sq === lastTo) cell.classList.add("last-move");
+    if (!inReview && sq === selectedSq) cell.classList.add("selected");
+    if (!inReview && sq === checkSq) cell.classList.add("in-check");
+    if (!inReview && hintMove && (sq === hintMove.from || sq === hintMove.to)) {
+      cell.classList.add(sq === hintMove.from ? "hint-from" : "hint-to");
+    }
+
+    cell.innerHTML = "";
+
+    // Coordinates on edges
+    const gridR = Math.floor(idx / 8);
+    const gridC = idx % 8;
+    if (gridC === 0) {
+      const sp = document.createElement("span");
+      sp.className = "coord-rank";
+      sp.textContent = sq[1];
+      cell.appendChild(sp);
+    }
+    if (gridR === 7) {
+      const sp = document.createElement("span");
+      sp.className = "coord-file";
+      sp.textContent = sq[0];
+      cell.appendChild(sp);
+    }
+
+    // Piece
+    if (pieces[sq]) {
+      const img = document.createElement("img");
+      img.className = "piece";
+      img.src = PIECE_IMG_URI[fenCharToKey(pieces[sq])];
+      img.draggable = false;
+      cell.appendChild(img);
+    }
+
+    // Legal move indicator
+    if (legalTargets.has(sq)) {
+      const ind = document.createElement("div");
+      ind.className = pieces[sq] ? "legal-ring" : "legal-dot";
+      cell.appendChild(ind);
+    }
+
+    // Review quality badge ONLY in Review Mode
+    if (inReview && badge && badge.sq === sq) {
+      const b = document.createElement("div");
+      b.className = "sq-badge";
+      b.style.background = badge.color;
+      b.textContent = badge.symbol;
+      b.title = badge.label;
+      cell.appendChild(b);
+    }
+  }
+
+  renderArrows(inReview, reviewMove);
+}
+
+function renderArrows(inReview, reviewMove) {
+  const svg = document.getElementById("arrowLayer");
+  svg.innerHTML = "";
+  const arrows = [];
+
+  if (!inReview && hintMove) {
+    arrows.push({ from: hintMove.from, to: hintMove.to, color: "rgba(78, 161, 243, 0.88)", width: 15 });
+  } else if (inReview && analysisReport && document.getElementById("chkMultiArrows").checked) {
+    if (reviewMove) {
+      // Jika langkah bukan terbaik/book/brilian, tampilkan panah hijau langkah terbaik sebelum ply ini
+      if (reviewMove.best_uci && reviewMove.best_uci !== reviewMove.uci && reviewMove.classification !== "book") {
+        arrows.push({ from: reviewMove.best_from, to: reviewMove.best_to, color: "rgba(129, 182, 76, 0.88)", width: 15 });
+      }
+      // Tampilkan juga top-2 lanjutan terbaik setelah posisi saat ini (lebih tipis)
+      const nextLines = reviewMove.top_lines_after || [];
+      if (nextLines[0]) {
+        arrows.push({ from: nextLines[0].from, to: nextLines[0].to, color: "rgba(78, 161, 243, 0.55)", width: 10 });
+      }
+      if (nextLines[1]) {
+        arrows.push({ from: nextLines[1].from, to: nextLines[1].to, color: "rgba(240, 193, 92, 0.42)", width: 8 });
+      }
+    } else if (analysisReport.initial_eval && analysisReport.initial_eval.top_lines) {
+      const lines = analysisReport.initial_eval.top_lines;
+      if (lines[0]) arrows.push({ from: lines[0].from, to: lines[0].to, color: "rgba(129, 182, 76, 0.8)", width: 14 });
+      if (lines[1]) arrows.push({ from: lines[1].from, to: lines[1].to, color: "rgba(78, 161, 243, 0.5)", width: 9 });
+    }
+  }
+
+  arrows.forEach((a, idx) => {
+    const p1 = sqToGridRC(a.from);
+    const p2 = sqToGridRC(a.to);
+    const x1 = p1.c * 100 + 50, y1 = p1.r * 100 + 50;
+    const x2 = p2.c * 100 + 50, y2 = p2.r * 100 + 50;
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const ux = dx / len, uy = dy / len;
+    const headLen = 28;
+    const ex = x2 - ux * (headLen * 0.72);
+    const ey = y2 - uy * (headLen * 0.72);
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+    line.setAttribute("x2", ex); line.setAttribute("y2", ey);
+    line.setAttribute("stroke", a.color);
+    line.setAttribute("stroke-width", a.width);
+    line.setAttribute("stroke-linecap", "round");
+    svg.appendChild(line);
+
+    const px = -uy, py = ux;
+    const tipX = x2, tipY = y2;
+    const base1X = x2 - ux * headLen + px * (a.width * 1.15);
+    const base1Y = y2 - uy * headLen + py * (a.width * 1.15);
+    const base2X = x2 - ux * headLen - px * (a.width * 1.15);
+    const base2Y = y2 - uy * headLen - py * (a.width * 1.15);
+
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    poly.setAttribute("points", `${tipX},${tipY} ${base1X},${base1Y} ${base2X},${base2Y}`);
+    poly.setAttribute("fill", a.color);
+    svg.appendChild(poly);
+  });
+}
+
+// ==================== SMOOTH ANIMATION & PARTICLES ====================
+function getSquareRect(sq) {
+  const cell = document.querySelector(`.sq[data-sq="${sq}"]`);
+  return cell ? cell.getBoundingClientRect() : null;
+}
+
+function animatePieceSlide(fromSq, toSq, pieceChar, onDone) {
+  const r1 = getSquareRect(fromSq);
+  const r2 = getSquareRect(toSq);
+  if (!r1 || !r2 || !pieceChar) { onDone(); return; }
+
+  const img = document.createElement("img");
+  img.src = PIECE_IMG_URI[fenCharToKey(pieceChar)];
+  img.className = "anim-piece";
+  const sz = r1.width * 0.88;
+  const off = (r1.width - sz) / 2;
+  img.style.width = sz + "px";
+  img.style.height = sz + "px";
+  img.style.left = (r1.left + off) + "px";
+  img.style.top = (r1.top + off) + "px";
+  img.style.transition = "transform 165ms cubic-bezier(0.22, 1, 0.36, 1)";
+  document.body.appendChild(img);
+
+  // Sembunyikan bidak di asal sesaat
+  const originCell = document.querySelector(`.sq[data-sq="${fromSq}"] img.piece`);
+  if (originCell) originCell.style.opacity = "0";
+
+  requestAnimationFrame(() => {
+    const dx = r2.left - r1.left;
+    const dy = r2.top - r1.top;
+    img.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  });
+
+  setTimeout(() => {
+    img.remove();
+    onDone();
+  }, 175);
+}
+
+function spawnCaptureParticles(sq) {
+  const r = getSquareRect(sq);
+  if (!r) return;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const colors = ["#f0c15c", "#e58f2a", "#fff", "#81b64c"];
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement("div");
+    p.className = "particle";
+    p.style.background = colors[i % colors.length];
+    p.style.left = cx + "px";
+    p.style.top = cy + "px";
+    document.body.appendChild(p);
+    const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+    const dist = 20 + Math.random() * 28;
+    p.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px) scale(0.2)`, opacity: 0 }
+    ], { duration: 360, easing: "ease-out" }).onfinish = () => p.remove();
+  }
+}
+
+// ==================== PLAYER STRIPS & MOVE LIST ====================
+function renderAll() {
+  if (!state) return;
+  renderBoard();
+  renderPlayerStrips();
+  renderStatusAndOpening();
+  renderMoveTable("playMovesTable", false);
+  if (analysisReport) {
+    renderReviewState();
+  }
+}
+
+function renderPlayerStrips() {
+  const topColor = flipped ? "white" : "black";
+  const botColor = flipped ? "black" : "white";
+
+  function labelFor(col) {
+    const colId = col === "white" ? "Putih" : "Hitam";
+    if (gameMode === "pvp") return { name: `Pemain ${colId}`, av: col === "white" ? "⬜" : "⬛" };
+    if (gameMode === "aiai") {
+      const elo = document.getElementById(col === "white" ? "aiWhiteElo" : "aiBlackElo").value;
+      return { name: `Stockfish ${colId} (${elo})`, av: "🤖" };
+    }
+    const humanCol = document.getElementById("humanColor").value;
+    if (col === humanCol) return { name: `Kamu (${colId})`, av: "👤" };
+    const elo = document.getElementById("aiElo").value;
+    return { name: `Stockfish (${elo === "3200" ? "Max" : elo})`, av: "🤖" };
+  }
+
+  const t = labelFor(topColor);
+  const b = labelFor(botColor);
+  document.getElementById("topName").textContent = t.name;
+  document.getElementById("topAvatar").textContent = t.av;
+  document.getElementById("bottomName").textContent = b.name;
+  document.getElementById("bottomAvatar").textContent = b.av;
+
+  const isPlay = (activeTab === "play");
+  document.getElementById("topTurnPill").classList.toggle("active", isPlay && !state.status.over && state.turn === topColor);
+  document.getElementById("bottomTurnPill").classList.toggle("active", isPlay && !state.status.over && state.turn === botColor);
+
+  const renderCap = (elId, list) => {
+    const el = document.getElementById(elId);
+    el.innerHTML = "";
+    (list || []).forEach(ch => {
+      const img = document.createElement("img");
+      img.src = PIECE_IMG_URI[fenCharToKey(ch)];
+      el.appendChild(img);
+    });
+  };
+  renderCap("topCaptured", topColor === "white" ? state.captured.by_white : state.captured.by_black);
+  renderCap("bottomCaptured", botColor === "white" ? state.captured.by_white : state.captured.by_black);
+}
+
+function renderStatusAndOpening() {
+  const banner = document.getElementById("statusBanner");
+  const txt = document.getElementById("statusText");
+  const quickBtn = document.getElementById("btnQuickReview");
+
+  if (state.status.over) {
+    banner.classList.add("gameover");
+    txt.textContent = "🏁 " + state.status.reason;
+    quickBtn.style.display = "inline-flex";
+  } else {
+    banner.classList.remove("gameover");
+    quickBtn.style.display = "none";
+    const turnStr = state.turn === "white" ? "Putih" : "Hitam";
+    if (aiThinking) {
+      txt.textContent = `🤖 Stockfish (${turnStr}) sedang berpikir...`;
+    } else if (state.in_check) {
+      txt.textContent = `⚠️ SKAK! Giliran ${turnStr}`;
+    } else {
+      txt.textContent = `Giliran ${turnStr} melangkah`;
+    }
+  }
+
+  const op = state.opening;
+  document.getElementById("openingTag").innerHTML = op
+    ? `Pembukaan: <strong>[${op.eco}] ${op.name}</strong>`
+    : `Pembukaan: <strong>${state.history.length ? "Posisi Bebas" : "Posisi Awal"}</strong>`;
+}
+
+function renderMoveTable(tableId, withBadges) {
+  const tbl = document.getElementById(tableId);
+  tbl.innerHTML = "";
+  const hist = state ? state.history : [];
+  const ams = (withBadges && analysisReport) ? analysisReport.moves : null;
+
+  for (let i = 0; i < hist.length; i += 2) {
+    const tr = document.createElement("tr");
+    const tdNum = document.createElement("td");
+    tdNum.className = "num";
+    tdNum.textContent = hist[i].move_number + ".";
+    tr.appendChild(tdNum);
+
+    for (let offset = 0; offset < 2; offset++) {
+      const idx = i + offset;
+      const td = document.createElement("td");
+      if (idx < hist.length) {
+        const m = hist[idx];
+        const ply = idx + 1;
+        td.className = "mv" + (withBadges && reviewPly === ply ? " active" : (!withBadges && idx === hist.length - 1 ? " active" : ""));
+        let html = m.san;
+        if (ams && ams[idx]) {
+          const am = ams[idx];
+          html += `<span class="mv-tag" style="background:${am.badge_color}">${am.symbol}</span>`;
+        }
+        td.innerHTML = html;
+        if (withBadges) {
+          td.onclick = () => jumpReview(ply);
+        }
+      }
+      tr.appendChild(td);
+    }
+    tbl.appendChild(tr);
+  }
+  const box = tbl.parentElement;
+  if (!withBadges) box.scrollTop = box.scrollHeight;
+}
+
+// ==================== HUMAN INPUT (CLICK + DRAG) ====================
+function canHumanInteract() {
+  if (!state || activeTab !== "play" || state.status.over || aiThinking) return false;
+  if (gameMode === "aiai") return false;
+  if (gameMode === "pvai") {
+    return state.turn === document.getElementById("humanColor").value;
+  }
+  return true;
+}
+
+function onSquareMouseDown(e) {
+  if (e.button !== 0 || !canHumanInteract()) return;
+  const sq = e.currentTarget.dataset.sq;
+  if (!state.legal_moves[sq]) return;
+
+  const pieceImg = e.currentTarget.querySelector("img.piece");
+  if (!pieceImg) return;
+
+  selectedSq = sq;
+  renderBoard();
+
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ghost = document.createElement("img");
+  ghost.src = pieceImg.src;
+  ghost.className = "anim-piece";
+  const sz = rect.width * 0.92;
+  ghost.style.width = sz + "px";
+  ghost.style.height = sz + "px";
+  ghost.style.left = (e.clientX - sz / 2) + "px";
+  ghost.style.top = (e.clientY - sz / 2) + "px";
+  document.body.appendChild(ghost);
+
+  const originCell = document.querySelector(`.sq[data-sq="${sq}"]`);
+  if (originCell) originCell.classList.add("drag-origin");
+
+  dragState = { fromSq: sq, ghost, sz, startX: e.clientX, startY: e.clientY, moved: false };
+}
+
+window.addEventListener("mousemove", (e) => {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 5) {
+    dragState.moved = true;
+  }
+  dragState.ghost.style.left = (e.clientX - dragState.sz / 2) + "px";
+  dragState.ghost.style.top = (e.clientY - dragState.sz / 2) + "px";
+});
+
+window.addEventListener("mouseup", (e) => {
+  if (!dragState) return;
+  const { fromSq, ghost, moved } = dragState;
+  ghost.remove();
+  dragState = null;
+
+  const originCell = document.querySelector(`.sq[data-sq="${fromSq}"]`);
+  if (originCell) originCell.classList.remove("drag-origin");
+
+  if (!moved) return; // Biarkan click handler yang menangani
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const targetCell = el ? el.closest(".sq") : null;
+  if (targetCell && targetCell.dataset.sq && targetCell.dataset.sq !== fromSq) {
+    tryHumanMove(fromSq, targetCell.dataset.sq, true);
+  }
+});
+
+function onSquareClick(e) {
+  if (!canHumanInteract()) return;
+  const sq = e.currentTarget.dataset.sq;
+
+  if (selectedSq && selectedSq !== sq) {
+    const moves = state.legal_moves[selectedSq] || [];
+    const matching = moves.filter(m => m.to === sq);
+    if (matching.length > 0) {
+      tryHumanMove(selectedSq, sq, false);
+      return;
+    }
+  }
+
+  if (state.legal_moves[sq]) {
+    selectedSq = (selectedSq === sq) ? null : sq;
+  } else {
+    selectedSq = null;
+  }
+  renderBoard();
+}
+
+function tryHumanMove(fromSq, toSq, skipAnim) {
+  const moves = (state.legal_moves[fromSq] || []).filter(m => m.to === toSq);
+  if (!moves.length) return;
+
+  // Cek apakah promosi
+  if (moves.some(m => m.promo)) {
+    pendingPromo = { fromSq, toSq, skipAnim };
+    openPromoModal(state.turn);
+    return;
+  }
+  executeMove(moves[0].uci, fromSq, toSq, skipAnim);
+}
+
+function openPromoModal(turnColor) {
+  const grid = document.getElementById("promoGrid");
+  grid.innerHTML = "";
+  const opts = [
+    { code: "q", name: "Menteri" },
+    { code: "r", name: "Benteng" },
+    { code: "b", name: "Gajah" },
+    { code: "n", name: "Kuda" },
+  ];
+  const prefix = turnColor === "white" ? "w" : "b";
+  opts.forEach(o => {
+    const div = document.createElement("div");
+    div.className = "promo-choice";
+    div.innerHTML = `<img src="${PIECE_IMG_URI[prefix + o.code.toUpperCase()]}" /><span>${o.name}</span>`;
+    div.onclick = () => {
+      closeModal("promoModal");
+      if (pendingPromo) {
+        const { fromSq, toSq, skipAnim } = pendingPromo;
+        pendingPromo = null;
+        executeMove(fromSq + toSq + o.code, fromSq, toSq, skipAnim);
+      }
+    };
+    grid.appendChild(div);
+  });
+  openModal("promoModal");
+}
+
+async function executeMove(uci, fromSq, toSq, skipAnim = false) {
+  const piecesBefore = parseFenBoard(state.fen);
+  const movedPieceChar = piecesBefore[fromSq];
+  selectedSq = null;
+  hintMove = null;
+
+  const res = await window.pywebview.api.make_move(uci);
+  if (!res.ok) {
+    showToast(res.error || "Langkah tidak valid");
+    return;
+  }
+
+  const finishRender = () => {
+    state = res.state;
+    analysisReport = null;
+    playMoveSound(res.move);
+    if (res.move.capture) spawnCaptureParticles(toSq);
+    if (res.move.check) {
+      const sh = document.getElementById("boardShell");
+      sh.classList.remove("shake");
+      void sh.offsetWidth;
+      sh.classList.add("shake");
+    }
+    renderAll();
+    maybeTriggerAiMove();
+  };
+
+  if (skipAnim) finishRender();
+  else animatePieceSlide(fromSq, toSq, movedPieceChar, finishRender);
+}
+
+// ==================== STOCKFISH AI PLAY & AI VS AI ====================
+async function maybeTriggerAiMove() {
+  if (!state || state.status.over || activeTab !== "play") return;
+  if (gameMode === "pvai") {
+    const humanCol = document.getElementById("humanColor").value;
+    if (state.turn !== humanCol) {
+      await doStockfishTurn(
+        parseInt(document.getElementById("aiElo").value, 10),
+        document.getElementById("aiStyle").value,
+        320
+      );
+    }
+  } else if (gameMode === "aiai" && aiVsAiRunning) {
+    const delay = parseInt(document.getElementById("aiSpeed").value, 10);
+    clearTimeout(aiVsAiTimer);
+    aiVsAiTimer = setTimeout(async () => {
+      if (!aiVsAiRunning || !state || state.status.over) return;
+      const isW = state.turn === "white";
+      const elo = parseInt(document.getElementById(isW ? "aiWhiteElo" : "aiBlackElo").value, 10);
+      const style = document.getElementById(isW ? "aiWhiteStyle" : "aiBlackStyle").value;
+      await doStockfishTurn(elo, style, Math.min(300, Math.max(110, delay)));
+    }, delay);
+  }
+}
+
+async function doStockfishTurn(elo, style, movetimeMs) {
+  if (aiThinking || !state || state.status.over) return;
+  if (!state.engine.ready) {
+    showToast("Stockfish belum terpasang! Pilih stockfish.exe di menu Engine.");
+    stopAiVsAi();
+    return;
+  }
+  aiThinking = true;
+  renderStatusAndOpening();
+  const ver = state.game_version;
+  const piecesBefore = parseFenBoard(state.fen);
+
+  const res = await window.pywebview.api.request_ai_move(elo, style, movetimeMs, ver);
+  aiThinking = false;
+
+  if (!res.ok) {
+    if (!res.stale) {
+      showToast("Error Engine: " + (res.error || "Gagal menghitung langkah"));
+      stopAiVsAi();
+    }
+    renderStatusAndOpening();
+    return;
+  }
+
+  const mv = res.move;
+  const movedChar = piecesBefore[mv.from];
+  animatePieceSlide(mv.from, mv.to, movedChar, () => {
+    state = res.state;
+    playMoveSound(mv);
+    if (mv.capture) spawnCaptureParticles(mv.to);
+    if (mv.check) {
+      const sh = document.getElementById("boardShell");
+      sh.classList.remove("shake"); void sh.offsetWidth; sh.classList.add("shake");
+    }
+    renderAll();
+    if (state.status.over) stopAiVsAi();
+    else maybeTriggerAiMove();
+  });
+}
+
+function setGameMode(mode) {
+  stopAiVsAi();
+  gameMode = mode;
+  document.getElementById("modePvAi").classList.toggle("active", mode === "pvai");
+  document.getElementById("modePvP").classList.toggle("active", mode === "pvp");
+  document.getElementById("modeAiAi").classList.toggle("active", mode === "aiai");
+  document.getElementById("cfgPvAi").style.display = (mode === "pvai") ? "block" : "none";
+  document.getElementById("cfgAiAi").style.display = (mode === "aiai") ? "block" : "none";
+  renderPlayerStrips();
+  maybeTriggerAiMove();
+}
+
+function onSettingsChanged() {
+  const humanCol = document.getElementById("humanColor").value;
+  flipped = (humanCol === "black");
+  renderAll();
+  maybeTriggerAiMove();
+}
+
+function toggleAiVsAi() {
+  if (aiVsAiRunning) {
+    stopAiVsAi();
+  } else {
+    if (state && state.status.over) { startNewGame(); }
+    aiVsAiRunning = true;
+    document.getElementById("btnAiToggle").textContent = "⏸️ Jeda";
+    maybeTriggerAiMove();
+  }
+}
+
+function stopAiVsAi() {
+  aiVsAiRunning = false;
+  clearTimeout(aiVsAiTimer);
+  const btn = document.getElementById("btnAiToggle");
+  if (btn) btn.textContent = "▶️ Mulai";
+}
+
+async function startNewGame() {
+  stopAiVsAi();
+  stopAutoReplay();
+  aiThinking = false;
+  selectedSq = null;
+  hintMove = null;
+  analysisReport = null;
+  const res = await window.pywebview.api.new_game(null);
+  if (res.ok) {
+    state = res.state;
+    document.getElementById("reviewResults").style.display = "none";
+    document.getElementById("reviewNavBar").style.display = "none";
+    switchTab("play");
+    renderAll();
+    maybeTriggerAiMove();
+  }
+}
+
+async function undoMove() {
+  if (!state || !state.history.length || aiThinking) return;
+  stopAiVsAi();
+  hintMove = null;
+  selectedSq = null;
+  const steps = (gameMode === "pvai" && state.history.length >= 2 && state.turn === document.getElementById("humanColor").value) ? 2 : 1;
+  const res = await window.pywebview.api.undo_move(steps);
+  if (res.ok) {
+    state = res.state;
+    analysisReport = null;
+    renderAll();
+  }
+}
+
+async function requestHint() {
+  if (!state || activeTab !== "play" || state.status.over || aiThinking) return;
+  showToast("Meminta saran Stockfish...");
+  const res = await window.pywebview.api.get_hint(14);
+  if (res.ok) {
+    hintMove = { from: res.from, to: res.to, san: res.san };
+    showToast(`💡 Saran Stockfish: ${res.san}`);
+    renderBoard();
+  } else {
+    showToast(res.error || "Gagal mendapatkan saran");
+  }
+}
+
+function flipBoard() {
+  flipped = !flipped;
+  renderAll();
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById("btnSound").textContent = soundOn ? "🔊 Suara" : "🔇 Bisu";
+}
+
+// ==================== GAME REVIEW (STOCKFISH NNUE + WDL) ====================
+function switchTab(tab) {
+  activeTab = tab;
+  if (tab === "review") stopAiVsAi();
+  else stopAutoReplay();
+  document.getElementById("tabPlayBtn").classList.toggle("active", tab === "play");
+  document.getElementById("tabReviewBtn").classList.toggle("active", tab === "review");
+  document.getElementById("tabPlay").classList.toggle("active", tab === "play");
+  document.getElementById("tabReview").classList.toggle("active", tab === "review");
+  renderAll();
+}
+
+function openReviewStarter() {
+  switchTab("review");
+  if (!analysisReport && state && state.history.length > 0) {
+    runGameReview();
+  }
+}
+
+async function runGameReview() {
+  if (!state || !state.history.length) {
+    showToast("Belum ada langkah permainan untuk dianalisis.");
+    return;
+  }
+  stopAiVsAi();
+  const depth = parseInt(document.getElementById("reviewDepth").value, 10);
+  document.getElementById("progressFill").style.width = "0%";
+  document.getElementById("progressPct").textContent = "0%";
+  document.getElementById("progressLabel").textContent = "Menghubungkan ke Stockfish NNUE...";
+  document.getElementById("progressCount").textContent = `0 / ${state.history.length + 1} posisi`;
+
+  const res = await window.pywebview.api.start_game_review(depth);
+  if (!res.ok) {
+    showToast(res.error || "Gagal memulai analisis.");
+    return;
+  }
+  openModal("progressModal");
+}
+
+async function cancelGameReview() {
+  await window.pywebview.api.cancel_game_review();
+  closeModal("progressModal");
+}
+
+// Callbacks from Python background thread
+window.onReviewProgress = (p) => {
+  document.getElementById("progressFill").style.width = p.percent + "%";
+  document.getElementById("progressPct").textContent = p.percent + "%";
+  document.getElementById("progressLabel").textContent = `Menganalisis: ${p.label}`;
+  document.getElementById("progressCount").textContent = `${p.done} / ${p.total} posisi`;
+};
+
+window.onReviewCancelled = () => {
+  closeModal("progressModal");
+  showToast("Analisis dibatalkan.");
+};
+
+window.onReviewError = (e) => {
+  closeModal("progressModal");
+  showToast("Error analisis: " + (e && e.error ? e.error : "Tidak diketahui"));
+};
+
+window.onReviewReady = async () => {
+  closeModal("progressModal");
+  const res = await window.pywebview.api.get_last_analysis();
+  if (!res.ok) {
+    showToast(res.error || "Gagal memuat hasil analisis.");
+    return;
+  }
+  analysisReport = res.analysis;
+  reviewPly = analysisReport.moves.length;
+  activeTab = "review";
+  document.getElementById("tabPlayBtn").classList.remove("active");
+  document.getElementById("tabReviewBtn").classList.add("active");
+  document.getElementById("tabPlay").classList.remove("active");
+  document.getElementById("tabReview").classList.add("active");
+  document.getElementById("reviewResults").style.display = "flex";
+  document.getElementById("reviewNavBar").style.display = "grid";
+
+  populateReviewSummary();
+  renderAll();
+  showToast(`✅ Game Review selesai (Depth ${analysisReport.depth})!`);
+};
+
+function populateReviewSummary() {
+  const s = analysisReport.summary;
+  document.getElementById("wAccVal").textContent = s.white.accuracy.toFixed(1) + "%";
+  document.getElementById("wAcplVal").textContent = `ACPL: ${s.white.acpl}`;
+  document.getElementById("wEloVal").textContent = `Performa ~${s.white.estimated_elo} Elo`;
+
+  document.getElementById("bAccVal").textContent = s.black.accuracy.toFixed(1) + "%";
+  document.getElementById("bAcplVal").textContent = `ACPL: ${s.black.acpl}`;
+  document.getElementById("bEloVal").textContent = `Performa ~${s.black.estimated_elo} Elo`;
+
+  const rows = [
+    ["brilliant", "!!", "Brilian", "#1baca6"],
+    ["great", "!", "Hebat", "#5c8bb0"],
+    ["best", "★", "Terbaik", "#81b64c"],
+    ["excellent", "✓", "Sangat Bagus", "#96bc4b"],
+    ["good", "○", "Bagus", "#96af8b"],
+    ["book", "📖", "Teori", "#c09a6b"],
+    ["inaccuracy", "?!", "Kurang Akurat", "#f0c15c"],
+    ["mistake", "?", "Kesalahan", "#e58f2a"],
+    ["miss", "✕", "Peluang Lewat", "#ff7769"],
+    ["blunder", "??", "Blunder", "#ca3431"],
+  ];
+  const tbl = document.getElementById("countsTable");
+  tbl.innerHTML = "";
+  rows.forEach(([key, sym, label, color]) => {
+    const wc = s.white.counts[key] || 0;
+    const bc = s.black.counts[key] || 0;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="c-num" style="color:${wc ? '#fff' : '#5e5b54'}">${wc}</td>
+      <td><span class="mv-tag" style="background:${color}; margin-left:0; margin-right:6px;">${sym}</span>${label}</td>
+      <td class="c-num" style="color:${bc ? '#fff' : '#5e5b54'}">${bc}</td>
+    `;
+    tbl.appendChild(tr);
+  });
+}
+
+function renderReviewState() {
+  if (!analysisReport) return;
+  const rm = reviewPly > 0 ? analysisReport.moves[reviewPly - 1] : null;
+
+  // Update Eval Bar
+  const wpWhite = rm ? rm.wp_white_after : analysisReport.initial_eval.wp_white;
+  const evalStr = rm ? rm.eval_after : analysisReport.initial_eval.eval_str;
+  document.getElementById("evalFillWhite").style.height = Math.max(4, Math.min(96, wpWhite)) + "%";
+  const whiteAdv = wpWhite >= 50;
+  const topIsWhite = flipped;
+  document.getElementById("evalLabelTop").textContent = (whiteAdv === topIsWhite) ? evalStr : "";
+  document.getElementById("evalLabelBottom").textContent = (whiteAdv !== topIsWhite) ? evalStr : "";
+
+  // Update Detail Card
+  const titleEl = document.getElementById("detailMoveTitle");
+  const pillEl = document.getElementById("detailClsPill");
+  const expEl = document.getElementById("detailExplain");
+  const pvEl = document.getElementById("detailPvList");
+  pvEl.innerHTML = "";
+
+  if (!rm) {
+    titleEl.textContent = "Posisi Awal";
+    pillEl.textContent = "Mulai";
+    pillEl.style.background = "#4b4944";
+    expEl.textContent = "Klik tombol ▶ atau tekan panah kanan (→) di keyboard untuk meninjau setiap langkah permainan.";
+    renderPvLines(pvEl, analysisReport.initial_eval.top_lines || []);
+  } else {
+    const movePrefix = `${rm.move_number}${rm.color === "white" ? "." : "..."}`;
+    titleEl.textContent = `${movePrefix} ${rm.san}  (Eval: ${rm.eval_after})`;
+    pillEl.textContent = `${rm.symbol} ${rm.label}`;
+    pillEl.style.background = rm.badge_color;
+    expEl.textContent = rm.explanation;
+    const linesToShow = (rm.top_lines_before && rm.top_lines_before.length) ? rm.top_lines_before : rm.top_lines_after;
+    renderPvLines(pvEl, linesToShow || []);
+  }
+
+  renderMoveTable("reviewMovesTable", true);
+  drawEvalChart();
+}
+
+function renderPvLines(container, lines) {
+  const rankColors = ["#81b64c", "#4ea1f3", "#f0c15c"];
+  lines.slice(0, 3).forEach((ln, i) => {
+    const div = document.createElement("div");
+    div.className = "pv-item";
+    div.innerHTML = `
+      <span class="pv-rank" style="background:${rankColors[i] || '#999'}">${ln.rank}</span>
+      <span class="pv-eval">${ln.eval_str}</span>
+      <span class="pv-san" title="${ln.pv_san}">${ln.pv_san}</span>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function drawEvalChart() {
+  const canvas = document.getElementById("evalChart");
+  if (!canvas || !analysisReport) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const pts = [analysisReport.initial_eval.wp_white, ...analysisReport.moves.map(m => m.wp_white_after)];
+  const n = pts.length;
+
+  // Background Black / White split
+  ctx.fillStyle = "#262522";
+  ctx.fillRect(0, 0, w, h);
+
+  // Fill White Area
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let i = 0; i < n; i++) {
+    const x = n > 1 ? (i / (n - 1)) * w : 0;
+    const y = h - (pts[i] / 100) * h;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(240, 238, 233, 0.85)";
+  ctx.fill();
+
+  // Midline 50%
+  ctx.strokeStyle = "rgba(128,128,128,0.45)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+  // Special move dots (blunder, mistake, brilliant, great)
+  analysisReport.moves.forEach((m, idx) => {
+    const ply = idx + 1;
+    if (["brilliant", "great", "blunder", "mistake", "miss"].includes(m.classification)) {
+      const x = n > 1 ? (ply / (n - 1)) * w : 0;
+      const y = h - (m.wp_white_after / 100) * h;
+      ctx.beginPath();
+      ctx.arc(x, Math.max(5, Math.min(h - 5, y)), 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = m.badge_color;
+      ctx.fill();
+      ctx.strokeStyle = "#161512";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  });
+
+  // Current ply vertical marker
+  const cx = n > 1 ? (reviewPly / (n - 1)) * w : 0;
+  ctx.strokeStyle = "#81b64c";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+}
+
+document.getElementById("evalChart").addEventListener("click", (e) => {
+  if (!analysisReport) return;
+  const rect = e.target.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const target = Math.round(ratio * analysisReport.moves.length);
+  jumpReview(target);
+});
+
+function jumpReview(ply) {
+  if (!analysisReport) return;
+  reviewPly = Math.max(0, Math.min(analysisReport.moves.length, ply));
+  renderBoard();
+  renderReviewState();
+  playTone(320, 0.04, "sine", 0.07);
+}
+
+function stepReview(delta) {
+  jumpReview(reviewPly + delta);
+}
+
+function toggleAutoReplay() {
+  if (autoReplayTimer) {
+    stopAutoReplay();
+  } else {
+    if (!analysisReport) return;
+    if (reviewPly >= analysisReport.moves.length) reviewPly = 0;
+    document.getElementById("btnAutoReplay").textContent = "⏸️";
+    autoReplayTimer = setInterval(() => {
+      if (!analysisReport || reviewPly >= analysisReport.moves.length) {
+        stopAutoReplay();
+        return;
+      }
+      stepReview(1);
+    }, 950);
+  }
+}
+
+function stopAutoReplay() {
+  clearInterval(autoReplayTimer);
+  autoReplayTimer = null;
+  const btn = document.getElementById("btnAutoReplay");
+  if (btn) btn.textContent = "▶️";
+}
+
+// Keyboard shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  if (e.key === "f" || e.key === "F") flipBoard();
+  if (activeTab === "review" && analysisReport) {
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepReview(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stepReview(1); }
+    else if (e.key === "Home") { e.preventDefault(); jumpReview(0); }
+    else if (e.key === "End") { e.preventDefault(); jumpReview(analysisReport.moves.length); }
+  }
+});
+
+// ==================== PGN / ENGINE MODALS ====================
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function openPgnModal() {
+  document.getElementById("pgnInput").value = "";
+  openModal("pgnModal");
+}
+
+async function submitPgnText() {
+  const txt = document.getElementById("pgnInput").value;
+  const res = await window.pywebview.api.import_pgn_or_fen(txt);
+  if (!res.ok) { showToast(res.error || "Gagal mengimpor PGN/FEN"); return; }
+  closeModal("pgnModal");
+  stopAiVsAi();
+  state = res.state;
+  analysisReport = null;
+  document.getElementById("reviewResults").style.display = "none";
+  document.getElementById("reviewNavBar").style.display = "none";
+  renderAll();
+  showToast(`✅ Berhasil memuat ${res.moves_loaded || 0} langkah! Siap dianalisis.`);
+}
+
+async function openPgnFileNative() {
+  const res = await window.pywebview.api.open_pgn_file();
+  if (res.cancelled) return;
+  if (!res.ok) { showToast(res.error || "Gagal membuka file PGN"); return; }
+  closeModal("pgnModal");
+  stopAiVsAi();
+  state = res.state;
+  analysisReport = null;
+  renderAll();
+  showToast(`✅ File PGN dimuat (${res.moves_loaded || 0} langkah)!`);
+}
+
+async function exportPgn() {
+  const res = await window.pywebview.api.export_pgn_file();
+  if (res.cancelled) return;
+  if (res.ok) showToast("✅ PGN disimpan: " + res.path);
+  else showToast(res.error || "Gagal menyimpan PGN");
+}
+
+function updateEngineUI(eng) {
+  if (!eng) return;
+  const dot = document.getElementById("engineDot");
+  const txt = document.getElementById("engineStatusText");
+  dot.classList.toggle("ok", !!eng.ready);
+  txt.textContent = eng.ready ? eng.name : "Stockfish belum dipilih";
+
+  document.getElementById("engModalName").textContent = eng.name || "Belum terdeteksi";
+  document.getElementById("engModalPath").textContent = eng.path || "Taruh stockfish.exe di folder engine/ atau pilih manual.";
+  const slider = document.getElementById("inpThreads");
+  slider.max = eng.cpu_count || 16;
+  slider.value = eng.threads || 2;
+  document.getElementById("lblThreads").textContent = slider.value;
+  document.getElementById("inpHash").value = String(eng.hash_mb || 128);
+}
+
+function openEngineModal() {
+  if (state && state.engine) updateEngineUI(state.engine);
+  openModal("engineModal");
+}
+
+async function browseStockfish() {
+  const res = await window.pywebview.api.browse_stockfish();
+  if (res.cancelled) return;
+  if (res.engine && state) state.engine = res.engine;
+  updateEngineUI(res.engine);
+  if (res.ok) showToast("✅ Engine aktif: " + res.name);
+  else showToast(res.error || "Engine tidak valid");
+}
+
+async function saveEngineSettings() {
+  const threads = parseInt(document.getElementById("inpThreads").value, 10);
+  const hashMb = parseInt(document.getElementById("inpHash").value, 10);
+  const res = await window.pywebview.api.update_engine_settings(threads, hashMb);
+  if (res.ok) {
+    if (state) state.engine = res.engine;
+    updateEngineUI(res.engine);
+    closeModal("engineModal");
+    showToast("✅ Pengaturan engine disimpan.");
+  }
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
+</script>
+</body>
+</html>
