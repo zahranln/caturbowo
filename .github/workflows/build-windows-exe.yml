@@ -36,85 +36,75 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ProgressPreference = "SilentlyContinue"
-          $headers = @{
-            "User-Agent"    = "CaturProDesktop/1.0"
-            "Accept"        = "application/vnd.github+json"
-            "Authorization" = "Bearer $env:GITHUB_TOKEN"
-          }
-          $releases = @(Invoke-RestMethod -Uri "https://api.github.com/repos/official-stockfish/Stockfish/releases?per_page=10" -Headers $headers)
-          $chosen = $null
-          $chosenTag = $null
+          @'
+          import json, os, shutil, sys, urllib.request, zipfile
 
-          foreach ($rel in $releases) {
-            if ($rel.draft -or $rel.prerelease) { continue }
-            $winAssets = @($rel.assets | Where-Object {
-              $n = $_.name.ToLower()
-              ($n -match "windows" -or $n -match "(^|[-_])win([-_0-9.]|$)") -and
-              ($n -match "\.(zip|tar|tar\.gz|tgz|7z)$") -and
-              ($n -notmatch "darwin|macos|linux|android|arm|sha256|src")
-            })
-            if ($winAssets.Count -gt 0) {
-              Write-Host "Rilis ditemukan: $($rel.tag_name)"
-              $winAssets | ForEach-Object { Write-Host "  - $($_.name)" }
-              $patterns = @(
-                "x86[-_]64[-_]avx2",
-                "x86[-_]64[-_]sse41",
-                "x86[-_]64[-_]popcnt",
-                "x86[-_]64[-_]universal",
-                "x86[-_]64",
-                "windows"
-              )
-              foreach ($p in $patterns) {
-                $hit = $winAssets | Where-Object { $_.name.ToLower() -match $p } | Select-Object -First 1
-                if ($hit) {
-                  $chosen = $hit
-                  $chosenTag = $rel.tag_name
-                  break
-                }
-              }
-              if ($chosen) { break }
-            }
-          }
+          token = os.environ.get("GITHUB_TOKEN", "").strip()
+          headers = {"User-Agent": "CaturProDesktop/1.0", "Accept": "application/vnd.github+json"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
 
-          if (-not $chosen) {
-            if ($releases.Count -gt 0) {
-              Write-Host "Aset di rilis terbaru ($($releases[0].tag_name)):"
-              $releases[0].assets | ForEach-Object { Write-Host "  - $($_.name)" }
-            }
-            Write-Error "Aset Stockfish Windows tidak ditemukan!"
-            exit 1
-          }
+          req = urllib.request.Request(
+              "https://api.github.com/repos/official-stockfish/Stockfish/releases?per_page=10",
+              headers=headers,
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              releases = json.loads(resp.read().decode("utf-8"))
 
-          Write-Host "Mengunduh $chosenTag : $($chosen.name)"
-          $archivePath = $chosen.name
-          Invoke-WebRequest -Uri $chosen.browser_download_url -OutFile $archivePath -Headers @{ "User-Agent" = "CaturProDesktop/1.0" }
+          prefs = [
+              "stockfish-windows-x86-64-avx2.zip",
+              "stockfish-windows-x86-64-sse41-popcnt.zip",
+              "stockfish-windows-x86-64-modern.zip",
+              "stockfish-windows-x86-64.zip",
+          ]
+          avoid = ("vnni", "avx512", "bmi2", "arm", "android", "macos", "darwin", "ubuntu", "linux", "src")
 
-          if (Test-Path "sf_tmp") { Remove-Item "sf_tmp" -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path "sf_tmp" | Out-Null
+          chosen = None
+          chosen_tag = None
+          for rel in releases:
+              if rel.get("draft") or rel.get("prerelease"):
+                  continue
+              win_zips = [
+                  a for a in rel.get("assets", [])
+                  if "windows" in a["name"].lower() and a["name"].lower().endswith(".zip")
+              ]
+              if not win_zips:
+                  continue
+              by_name = {a["name"].lower(): a for a in win_zips}
+              for p in prefs:
+                  if p in by_name:
+                      chosen, chosen_tag = by_name[p], rel.get("tag_name")
+                      break
+              if not chosen:
+                  safe = [a for a in win_zips if not any(k in a["name"].lower() for k in avoid)]
+                  chosen = safe[0] if safe else win_zips[0]
+                  chosen_tag = rel.get("tag_name")
+              break
 
-          $low = $archivePath.ToLower()
-          if ($low.EndsWith(".zip")) {
-            Expand-Archive -Path $archivePath -DestinationPath "sf_tmp" -Force
-          } elseif ($low.EndsWith(".7z")) {
-            7z x $archivePath -osf_tmp -y | Out-Null
-          } else {
-            tar -xf $archivePath -C "sf_tmp"
-          }
+          if not chosen:
+              print("[GAGAL] Tidak menemukan zip Stockfish Windows di 10 rilis terbaru.", file=sys.stderr)
+              sys.exit(1)
 
-          $exe = Get-ChildItem -Path "sf_tmp" -Recurse -Filter "*.exe" | Where-Object { $_.Name.ToLower() -match "stockfish" } | Select-Object -First 1
-          if (-not $exe) {
-            $exe = Get-ChildItem -Path "sf_tmp" -Recurse -Filter "*.exe" | Select-Object -First 1
-          }
-          if (-not $exe) {
-            Write-Error "File .exe tidak ditemukan di dalam arsip $($chosen.name)!"
-            exit 1
-          }
+          print(f"Mengunduh {chosen_tag}: {chosen['name']}")
+          dl_req = urllib.request.Request(chosen["browser_download_url"], headers={"User-Agent": "CaturProDesktop/1.0"})
+          with urllib.request.urlopen(dl_req, timeout=120) as resp, open("stockfish.zip", "wb") as out:
+              shutil.copyfileobj(resp, out)
 
-          New-Item -ItemType Directory -Force -Path "engine" | Out-Null
-          Copy-Item $exe.FullName -Destination "engine/stockfish.exe" -Force
-          Remove-Item $archivePath, "sf_tmp" -Recurse -Force
-          Write-Host "Sukses memasang engine/stockfish.exe dari $($exe.Name)"
+          os.makedirs("engine", exist_ok=True)
+          with zipfile.ZipFile("stockfish.zip", "r") as zf:
+              exes = [n for n in zf.namelist() if n.lower().endswith(".exe")]
+              if not exes:
+                  print("[GAGAL] File .exe tidak ditemukan di dalam zip!", file=sys.stderr)
+                  sys.exit(1)
+              sf_exes = [n for n in exes if "stockfish" in os.path.basename(n).lower()]
+              target = sf_exes[0] if sf_exes else exes[0]
+              with zf.open(target) as src, open(os.path.join("engine", "stockfish.exe"), "wb") as dst:
+                  shutil.copyfileobj(src, dst)
+
+          os.remove("stockfish.zip")
+          size_mb = os.path.getsize(os.path.join("engine", "stockfish.exe")) / (1024 * 1024)
+          print(f"Sukses memasang engine/stockfish.exe ({target}, {size_mb:.1f} MB)")
+          '@ | python -
 
       - name: Build CaturProDesktop.exe dengan PyInstaller
         shell: pwsh
