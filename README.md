@@ -6,5 +6,5 @@ Fitur Utama
   - **Top 3 Variasi Stockfish (MultiPV)** lengkap dengan panah multi-warna di atas papan.
   - **Grafik Evaluasi Interaktif** yang bisa diklik untuk langsung melompat ke momen kritis.
   - **Penjelasan Kontekstual Bahasa Indonesia** untuk setiap langkah.
-- **Zero Lag Saat Bermain:** Saat sedang main (Pemain vs Stockfish, 2 Pemain Lokal, atau AI vs AI), tidak ada lencana analisis atau evaluasi berjalan di latar belakang sehingga animasi meluncur mulus. Seluruh fitur analisis muncul khusus di **Mode Game Review**.
-- **Impor & Ekspor PGN / FEN:** Tempel PGN dari Chess.com / Lichess atau buka file `.pgn` dari komputer, lalu jalankan analisis Stockfish lokal tanpa batas kuota! Ekspor kembali ke `.pgn` lengkap dengan anotasi & komentar analisis.
+
+
