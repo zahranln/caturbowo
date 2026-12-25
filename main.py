@@ -13,6 +13,18 @@ from typing import Optional, Dict, Any, List
 
 import chess
 import chess.pgn
+
+if os.name == "nt" and getattr(sys, "frozen", False):
+    for root_dir in {os.path.dirname(sys.executable), getattr(sys, "_MEIPASS", "")}:
+        if not root_dir or not os.path.isdir(root_dir):
+            continue
+        for dirpath, _, filenames in os.walk(root_dir):
+            for fname in filenames:
+                try:
+                    os.remove(os.path.join(dirpath, fname) + ":Zone.Identifier")
+                except OSError:
+                    pass
+                    
 import webview
 
 from backend.engine_manager import EngineManager, get_app_base_dir, get_resource_dir
