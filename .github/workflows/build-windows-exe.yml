@@ -1,0 +1,72 @@
+name: Build Catur Pro Desktop (Windows EXE)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    name: Build Windows 11 Standalone EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies & PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Unduh Stockfish resmi (Windows x86-64)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python download_stockfish.py
+          if (-not (Test-Path "engine/stockfish.exe")) {
+            Write-Error "stockfish.exe gagal diunduh!"
+            exit 1
+          }
+
+      - name: Build CaturProDesktop.exe dengan PyInstaller
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name "CaturProDesktop" `
+            --add-data "ui;ui" `
+            --collect-all webview `
+            --collect-all clr_loader `
+            --collect-all pythonnet `
+            main.py
+
+      - name: Siapkan aset & verifikasi hasil build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist/CaturProDesktop/ui","dist/CaturProDesktop/engine" | Out-Null
+          Copy-Item -Path "ui/*" -Destination "dist/CaturProDesktop/ui" -Recurse -Force
+          Copy-Item -Path "engine/*" -Destination "dist/CaturProDesktop/engine" -Recurse -Force
+          if (-not (Test-Path "dist/CaturProDesktop/CaturProDesktop.exe")) {
+            Write-Error "CaturProDesktop.exe tidak ditemukan!"
+            exit 1
+          }
+          Get-ChildItem -Path "dist/CaturProDesktop"
+
+      - name: Upload artifact siap pakai (EXE + Stockfish)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CaturProDesktop-Windows11
+          path: dist/CaturProDesktop/
+          retention-days: 30
