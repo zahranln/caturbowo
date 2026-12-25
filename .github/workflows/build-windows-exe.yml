@@ -36,11 +36,85 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python download_stockfish.py
-          if (-not (Test-Path "engine/stockfish.exe")) {
-            Write-Error "stockfish.exe gagal diunduh!"
+          $ProgressPreference = "SilentlyContinue"
+          $headers = @{
+            "User-Agent"    = "CaturProDesktop/1.0"
+            "Accept"        = "application/vnd.github+json"
+            "Authorization" = "Bearer $env:GITHUB_TOKEN"
+          }
+          $releases = @(Invoke-RestMethod -Uri "https://api.github.com/repos/official-stockfish/Stockfish/releases?per_page=10" -Headers $headers)
+          $chosen = $null
+          $chosenTag = $null
+
+          foreach ($rel in $releases) {
+            if ($rel.draft -or $rel.prerelease) { continue }
+            $winAssets = @($rel.assets | Where-Object {
+              $n = $_.name.ToLower()
+              ($n -match "windows" -or $n -match "(^|[-_])win([-_0-9.]|$)") -and
+              ($n -match "\.(zip|tar|tar\.gz|tgz|7z)$") -and
+              ($n -notmatch "darwin|macos|linux|android|arm|sha256|src")
+            })
+            if ($winAssets.Count -gt 0) {
+              Write-Host "Rilis ditemukan: $($rel.tag_name)"
+              $winAssets | ForEach-Object { Write-Host "  - $($_.name)" }
+              $patterns = @(
+                "x86[-_]64[-_]avx2",
+                "x86[-_]64[-_]sse41",
+                "x86[-_]64[-_]popcnt",
+                "x86[-_]64[-_]universal",
+                "x86[-_]64",
+                "windows"
+              )
+              foreach ($p in $patterns) {
+                $hit = $winAssets | Where-Object { $_.name.ToLower() -match $p } | Select-Object -First 1
+                if ($hit) {
+                  $chosen = $hit
+                  $chosenTag = $rel.tag_name
+                  break
+                }
+              }
+              if ($chosen) { break }
+            }
+          }
+
+          if (-not $chosen) {
+            if ($releases.Count -gt 0) {
+              Write-Host "Aset di rilis terbaru ($($releases[0].tag_name)):"
+              $releases[0].assets | ForEach-Object { Write-Host "  - $($_.name)" }
+            }
+            Write-Error "Aset Stockfish Windows tidak ditemukan!"
             exit 1
           }
+
+          Write-Host "Mengunduh $chosenTag : $($chosen.name)"
+          $archivePath = $chosen.name
+          Invoke-WebRequest -Uri $chosen.browser_download_url -OutFile $archivePath -Headers @{ "User-Agent" = "CaturProDesktop/1.0" }
+
+          if (Test-Path "sf_tmp") { Remove-Item "sf_tmp" -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path "sf_tmp" | Out-Null
+
+          $low = $archivePath.ToLower()
+          if ($low.EndsWith(".zip")) {
+            Expand-Archive -Path $archivePath -DestinationPath "sf_tmp" -Force
+          } elseif ($low.EndsWith(".7z")) {
+            7z x $archivePath -osf_tmp -y | Out-Null
+          } else {
+            tar -xf $archivePath -C "sf_tmp"
+          }
+
+          $exe = Get-ChildItem -Path "sf_tmp" -Recurse -Filter "*.exe" | Where-Object { $_.Name.ToLower() -match "stockfish" } | Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem -Path "sf_tmp" -Recurse -Filter "*.exe" | Select-Object -First 1
+          }
+          if (-not $exe) {
+            Write-Error "File .exe tidak ditemukan di dalam arsip $($chosen.name)!"
+            exit 1
+          }
+
+          New-Item -ItemType Directory -Force -Path "engine" | Out-Null
+          Copy-Item $exe.FullName -Destination "engine/stockfish.exe" -Force
+          Remove-Item $archivePath, "sf_tmp" -Recurse -Force
+          Write-Host "Sukses memasang engine/stockfish.exe dari $($exe.Name)"
 
       - name: Build CaturProDesktop.exe dengan PyInstaller
         shell: pwsh
