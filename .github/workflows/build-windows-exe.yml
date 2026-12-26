@@ -11,9 +11,11 @@ permissions:
   contents: read
 
 jobs:
-  build-windows-exe:
-    name: Build Windows 11 Standalone EXE
+  build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ./desktop-pc
 
     steps:
       - name: Checkout repository
