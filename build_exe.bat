@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Build Catur Pro Desktop (.EXE)
+title Build Catur Ala Prabowo (.EXE)
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (
