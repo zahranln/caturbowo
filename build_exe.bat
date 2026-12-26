@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Build Catur Pro Desktop (.EXE)
+title Build Catur Ala Prabowo (.EXE)
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (
@@ -13,7 +13,7 @@ echo Menginstall PyInstaller...
 ".venv\Scripts\pip.exe" install --upgrade pyinstaller
 
 echo Membangun aplikasi standalone Windows (.exe)...
-".venv\Scripts\pyinstaller.exe" --noconfirm --clean --windowed --name "CaturProDesktop" ^
+".venv\Scripts\pyinstaller.exe" --noconfirm --clean --windowed --name "Catur Ala Prabowo" ^
   --add-data "ui;ui" ^
   --add-data "engine;engine" ^
   --collect-all webview ^
@@ -22,5 +22,5 @@ echo Membangun aplikasi standalone Windows (.exe)...
   main.py
 
 echo.
-echo Selesai! Hasil build ada di folder: dist\CaturProDesktop\CaturProDesktop.exe
+echo Selesai! Hasil build ada di folder: dist\CaturAlaPrabowo\CaturAlaPrabowo.exe
 pause
