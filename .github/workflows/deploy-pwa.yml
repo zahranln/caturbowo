@@ -2,7 +2,7 @@ name: Deploy CaturBowo PWA
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "master"]
     paths:
       - "mobile-pwa/**"
       - ".github/workflows/deploy-pwa.yml"
@@ -18,23 +18,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    name: Build PWA & Stockfish 18 WASM
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./mobile-pwa
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install chess.js & stockfish WASM
+        run: npm install --no-audit --no-fund
+
+      - name: Build PWA, ikon PNG & Service Worker
+        run: npm run build
+
+      - name: Konfigurasi GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artefak Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./mobile-pwa/dist
+
   deploy:
+    name: Publish ke GitHub Pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    needs: build
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "./mobile-pwa"
-
-      - name: Deploy to GitHub Pages
+      - name: Deploy ke GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
