@@ -1,0 +1,13 @@
+{
+  "name": "catur-pro-mobile-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "stockfish": "18.0.8"
+  }
+}
