@@ -575,7 +575,7 @@ def main():
     if not os.path.isfile(ui_path):
         ui_path = os.path.join(get_app_base_dir(), "ui", "index.html")
     window = webview.create_window(
-        title="Catur Pro Desktop — Stockfish NNUE & Game Review",
+        title="Catur Ala Prabowo",
         url=ui_path,
         js_api=api,
         width=1360,
