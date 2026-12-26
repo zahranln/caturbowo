@@ -134,5 +134,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CaturBowo-Win
-          path: dist/CaturBowo/
+          path: destop-pc/dist/CaturBowo/
+          if-no-files-found: error
           retention-days: 30
