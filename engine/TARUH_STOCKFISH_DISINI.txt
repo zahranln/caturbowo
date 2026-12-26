@@ -1,1 +1,2 @@
-Taruh file stockfish.exe di folder ini (atau jalankan setup_and_run.bat untuk unduh otomatis).
+bowo
+
