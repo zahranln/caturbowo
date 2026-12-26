@@ -22,5 +22,5 @@ echo Membangun aplikasi standalone Windows (.exe)...
   main.py
 
 echo.
-echo Selesai! Hasil build ada di folder: dist\CaturAlaPrabowo\CaturAlaPrabowo.exe
+echo Selesai! Hasil build ada di folder: dist\Catur Ala Prabowo\Catur Ala Prabowo.exe
 pause
