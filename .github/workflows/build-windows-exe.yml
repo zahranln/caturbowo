@@ -15,7 +15,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: ./desktop-pc
+        working-directory: ./destop-pc
 
     steps:
       - name: Checkout repository
