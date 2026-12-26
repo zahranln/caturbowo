@@ -106,10 +106,10 @@ jobs:
           print(f"Sukses memasang engine/stockfish.exe ({target}, {size_mb:.1f} MB)")
           '@ | python -
 
-      - name: Build CaturProDesktop.exe dengan PyInstaller
+      - name: Build CaturBowo.exe dengan PyInstaller
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --name "CaturProDesktop" `
+          pyinstaller --noconfirm --clean --windowed --name "CaturBowo" `
             --add-data "ui;ui" `
             --collect-all webview `
             --collect-all clr_loader `
@@ -119,18 +119,18 @@ jobs:
       - name: Siapkan aset & verifikasi hasil build
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "dist/CaturProDesktop/ui","dist/CaturProDesktop/engine" | Out-Null
-          Copy-Item -Path "ui/*" -Destination "dist/CaturProDesktop/ui" -Recurse -Force
-          Copy-Item -Path "engine/*" -Destination "dist/CaturProDesktop/engine" -Recurse -Force
-          if (-not (Test-Path "dist/CaturProDesktop/CaturProDesktop.exe")) {
-            Write-Error "CaturProDesktop.exe tidak ditemukan!"
+          New-Item -ItemType Directory -Force -Path "dist/CaturBowo/ui","dist/CaturBowo/engine" | Out-Null
+          Copy-Item -Path "ui/*" -Destination "dist/CaturBowo/ui" -Recurse -Force
+          Copy-Item -Path "engine/*" -Destination "dist/CaturBowo/engine" -Recurse -Force
+          if (-not (Test-Path "dist/CaturBowo/CaturBowo.exe")) {
+            Write-Error "CaturBowo.exe tidak ditemukan!"
             exit 1
           }
-          Get-ChildItem -Path "dist/CaturProDesktop"
+          Get-ChildItem -Path "dist/CaturBowo"
 
       - name: Upload artifact siap pakai (EXE + Stockfish)
         uses: actions/upload-artifact@v4
         with:
           name: CaturBowo
-          path: dist/CaturProDesktop/
+          path: dist/CaturBowo/
           retention-days: 30
