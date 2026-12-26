@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Catur Pro Desktop - Stockfish NNUE (Windows 11)
+title Catur Ala Prabowo
 cd /d "%~dp0"
 
 echo ============================================================
