@@ -4,10 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "android": "npm run build && node scripts/android.mjs"
   },
   "dependencies": {
     "chess.js": "1.4.0",
     "stockfish": "18.0.8"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1"
   }
 }
