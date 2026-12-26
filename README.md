@@ -6,5 +6,6 @@ Fitur Utama
   - **Top 3 Variasi Stockfish (MultiPV)** lengkap dengan panah multi-warna di atas papan.
   - **Grafik Evaluasi Interaktif** yang bisa diklik untuk langsung melompat ke momen kritis.
   - **Penjelasan Kontekstual Bahasa Indonesia** untuk setiap langkah.
+  Proyek ini juga saya pakai untuk belajar GitHub.
 
 
