@@ -16,6 +16,8 @@
     --text: #eceae4; --muted: #9c988e; --accent: #81b64c; --accent-hi: #95cc5e;
     --sq-l: #ebecd0; --sq-d: #739552; --sq-last-l: #f5f682; --sq-last-d: #b9ca43;
     --board: min(calc(100vw - 16px), 54vh, 520px);
+    --safe-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -25,7 +27,7 @@
   }
   .topbar {
     position: sticky; top: 0; z-index: 50;
-    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+    padding: calc(6px + var(--safe-t)) 10px 6px;
     background: #1b1a17; border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
   }
@@ -51,21 +53,26 @@
   .btn-sm { padding: 5px 8px; font-size: 12px; }
   .app {
     display: flex; flex-direction: column; align-items: center;
-    padding: 6px 8px calc(16px + env(safe-area-inset-bottom)); gap: 8px;
+    padding: 6px 8px calc(16px + var(--safe-b)); gap: 8px;
     max-width: 1160px; margin: 0 auto;
   }
   @media (min-width: 920px) {
-    :root { --board: min(calc(100vh - 165px), calc(100vw - 470px), 660px); }
+    :root { --board: min(calc(100vh - 190px), calc(100vw - 470px), 660px); }
     .app { flex-direction: row; align-items: flex-start; justify-content: center; gap: 18px; padding: 14px 18px; }
     .panel { width: 400px; max-height: calc(100vh - 80px); }
   }
   .board-col { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: calc(var(--board) + 30px); }
   .strip { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; font-size: 12.5px; }
-  .pid { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .strip { gap: 8px; }
+  .pid { display: flex; align-items: center; gap: 6px; font-weight: 700; min-width: 0; white-space: nowrap; }
+  #topName, #botName { overflow: hidden; text-overflow: ellipsis; }
   .turn-badge { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: rgba(129,182,76,0.22); color: #b5e880; display: none; }
   .turn-badge.on { display: inline-block; }
-  .caps { display: flex; align-items: center; gap: 1px; min-height: 18px; }
-  .caps img { width: 16px; height: 16px; }
+  .caps { display: flex; align-items: center; flex: none; min-height: 18px; }
+  .caps:not(:empty) { background: #b9b5a8; border-radius: 7px; padding: 2px 5px; }
+  .caps img { width: 19px; height: 19px; }
+  .caps img + img { margin-left: -6px; }
+  .caps.many img + img { margin-left: -10px; }
   .board-row { display: flex; align-items: stretch; gap: 6px; width: 100%; justify-content: center; }
   .eval-wrap { width: 20px; background: #2b2926; border: 1px solid #3c3a35; border-radius: 5px; position: relative; overflow: hidden; display: none; flex-shrink: 0; }
   .eval-wrap.on { display: block; }
@@ -96,8 +103,7 @@
   .arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; }
   .ghost { position: fixed; z-index: 999; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); will-change: transform; }
   .ptc { position: fixed; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; z-index: 998; }
-  .board-foot { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 5px; gap: 6px; font-size: 11.5px; color: var(--muted); }
-  .opening { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68%; }
+  .opening { margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .opening strong { color: #d8c39e; }
   .panel { width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #1a1916; border-bottom: 1px solid var(--border); }
@@ -105,7 +111,9 @@
   .tab.on { color: var(--text); border-bottom-color: var(--accent); background: var(--panel); }
   .pane { display: none; flex-direction: column; gap: 9px; padding: 10px; overflow-y: auto; }
   .pane.on { display: flex; }
-  .status { padding: 8px 10px; border-radius: 9px; background: #1c2418; border: 1px solid #354b27; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .status { width: 100%; padding: 8px 10px; border-radius: 9px; background: #1c2418; border: 1px solid #354b27; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .st-main { flex: 1; min-width: 0; }
+  .status .btn { flex: none; }
   .status.over { background: #2b2217; border-color: #9e6b2b; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; }
   .ctitle { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
@@ -116,7 +124,10 @@
   .frow:last-child { margin-bottom: 0; }
   .frow label { font-size: 12px; color: var(--muted); min-width: 70px; }
   select, textarea { flex: 1; min-width: 0; background: #1b1a17; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12.5px; font-family: inherit; }
-  .ctrls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .ctrls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 10px 10px 0; }
+  body.review .ctrls { display: none; }
+  .cfg-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+  .m-only { display: none !important; }
   .mbox { max-height: 155px; overflow-y: auto; background: #1a1916; border: 1px solid var(--border); border-radius: 8px; padding: 5px; }
   .mtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .mtbl td { padding: 4px 5px; border-radius: 5px; }
@@ -154,8 +165,50 @@
   .pchoice img { width: 46px; height: 46px; }
   .ptrack { width: 100%; height: 9px; background: #191815; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin: 9px 0; }
   .pfill { height: 100%; width: 0%; background: linear-gradient(90deg, #5c9e31, #9cd966); transition: width 0.2s; }
-  .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%) translateY(16px); background: #2b2a26; color: #fff; border: 1px solid #4d4a42; padding: 8px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 2000; max-width: 92vw; text-align: center; }
+  .toast { position: fixed; bottom: calc(16px + var(--safe-b)); left: 50%; transform: translateX(-50%) translateY(16px); background: #2b2a26; color: #fff; border: 1px solid #4d4a42; padding: 8px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 2000; max-width: 92vw; text-align: center; }
   .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* HP tegak: papan selebar layar, tombol di bawah, pengaturan di lembar Menu. */
+  @media (max-width: 919px) and (orientation: portrait) {
+    :root { --board: min(100vw, calc(100dvh - 272px - var(--safe-t) - var(--safe-b))); --bar: calc(64px + var(--safe-b)); }
+    .m-only { display: flex !important; }
+    body { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .app { flex: 1; min-height: 0; width: 100%; padding: 0 0 var(--bar); gap: 0; }
+    .board-col { max-width: 100%; flex: none; }
+    .board-shell { border: 0; border-radius: 0; }
+    .status { width: calc(100% - 24px); margin: 14px 12px 15px; padding: 9px 12px; font-size: 14px; }
+    .st-main > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #btnQuickRev, .tabs, .turn-badge.on, body.review .status { display: none !important; }
+    .strip { height: 36px; padding: 0 12px; font-size: 14px; }
+    .panel { flex: 1; min-height: 0; background: none; border: 0; border-radius: 0; }
+    .pane { flex: 1; min-height: 0; }
+    #panePlay { padding: 12px 12px 8px; overflow: hidden; }
+    #panePlay .mbox { flex: 1; min-height: 0; max-height: none; }
+    #panePlay .mtbl { font-size: 14px; }
+    #panePlay .mtbl td { padding: 6px 8px; }
+    #panePlay .mtbl tr:nth-child(even) { background: #201f1b; }
+    #paneRev { background: var(--panel); border-top: 1px solid var(--border); padding-top: 0; }
+    #paneRev > * { flex: none; }
+    #paneRev > :first-child { margin-top: 10px; }
+    #revNav { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 8px 0; order: -1; margin: 0; }
+    .ctrls, body.review .ctrls { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: var(--bar); padding: 0 0 var(--safe-b); gap: 0; grid-template-columns: repeat(5, 1fr); background: #1b1a17; border-top: 1px solid var(--border); }
+    .ctrls .btn { flex-direction: column; gap: 3px; padding: 0; border: 0; border-radius: 0; background: none; color: #c9c5bb; font-size: 11.5px; }
+    .ctrls .btn span { font-size: 21px; line-height: 1; }
+    .cfg { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; max-height: 85dvh; overflow-y: auto; border-width: 1px 0 0; border-radius: 16px 16px 0 0; background: var(--panel); padding: 14px 12px calc(18px + var(--safe-b)); }
+    .scrim { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.6); }
+    body.menu .cfg, body.menu .scrim { display: block !important; }
+    body:not(.menu) .scrim { display: none !important; }
+    .cfg-head { justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 800; font-size: 16px; }
+    .cfg .pill { padding: 11px 4px; font-size: 13px; }
+    .cfg select { padding: 10px; font-size: 14px; }
+    .cfg-foot .btn { padding: 12px; font-size: 14px; }
+    .toast { bottom: calc(var(--bar) + 12px); }
+  }
+  /* Layar pendek: status satu baris supaya papan dan daftar langkah tetap muat. */
+  @media (max-width: 919px) and (orientation: portrait) and (min-aspect-ratio: 13/24) {
+    .status { margin: 5px 12px 0; padding: 3px 4px 3px 12px; font-size: 13px; }
+    .opening { display: none; }
+    .strip { height: 32px; }
+  }
 </style>
 </head>
 <body>
@@ -167,13 +220,20 @@
   </div>
   <div class="top-actions">
     <button class="btn btn-primary btn-sm" id="btnInstall" style="display:none">📲 Install</button>
-    <button class="btn btn-sm" id="btnPgn">📂 PGN</button>
     <button class="btn btn-sm" id="btnSound">🔊</button>
   </div>
 </header>
 
 <main class="app">
   <section class="board-col">
+    <div class="status" id="statusBox">
+      <div class="st-main">
+        <div id="statusTxt">Giliran Putih melangkah</div>
+        <div class="opening" id="openingTag">Pembukaan: <strong>Posisi Awal</strong></div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="btnQuickRev" style="display:none">📊 Review</button>
+      <button class="btn btn-sm" id="btnFlip">🔄 Balik</button>
+    </div>
     <div class="strip">
       <div class="pid"><span id="topAv">🤖</span><span id="topName">Stockfish</span><span class="turn-badge" id="topTurn">Giliran</span></div>
       <div class="caps" id="topCaps"></div>
@@ -195,11 +255,6 @@
       <div class="pid"><span id="botAv">👤</span><span id="botName">Kamu (Putih)</span><span class="turn-badge" id="botTurn">Giliran</span></div>
       <div class="caps" id="botCaps"></div>
     </div>
-
-    <div class="board-foot">
-      <div class="opening" id="openingTag">Pembukaan: <strong>Posisi Awal</strong></div>
-      <button class="btn btn-sm" id="btnFlip">🔄 Balik</button>
-    </div>
   </section>
 
   <aside class="panel">
@@ -208,20 +263,17 @@
       <button class="tab" id="tabRevBtn">📊 Game Review</button>
     </div>
 
+    <div class="ctrls">
+      <button class="btn" id="btnNew"><span>🆕</span> Baru</button>
+      <button class="btn" id="btnUndo"><span>↩️</span> Undo</button>
+      <button class="btn" id="btnHint"><span>💡</span> Saran</button>
+      <button class="btn m-only" id="btnBarRev"><span>📊</span> Review</button>
+      <button class="btn m-only" id="btnMenu"><span>☰</span> Menu</button>
+    </div>
+
     <div class="pane on" id="panePlay">
-      <div class="status" id="statusBox">
-        <span id="statusTxt">Giliran Putih melangkah</span>
-        <button class="btn btn-primary btn-sm" id="btnQuickRev" style="display:none">📊 Review</button>
-      </div>
-
-      <div class="ctrls">
-        <button class="btn" id="btnNew">🆕 Baru</button>
-        <button class="btn" id="btnUndo">↩️ Undo</button>
-        <button class="btn" id="btnHint">💡 Saran</button>
-        <button class="btn" id="btnExport">💾 Ekspor</button>
-      </div>
-
-      <div class="card">
+      <div class="card cfg">
+        <div class="cfg-head m-only"><span>Menu</span><button class="btn btn-sm" id="btnMenuClose" aria-label="Tutup menu">✕</button></div>
         <div class="pills">
           <div class="pill on" id="mPvAi">👤 vs AI</div>
           <div class="pill" id="mPvP">👥 2 Pemain</div>
@@ -276,6 +328,11 @@
             <button class="btn btn-primary btn-sm" id="btnAiToggle">▶️ Mulai</button>
           </div>
         </div>
+
+        <div class="cfg-foot">
+          <button class="btn" id="btnPgn">📂 Impor PGN</button>
+          <button class="btn" id="btnExport">💾 Ekspor PGN</button>
+        </div>
       </div>
 
       <div class="mbox"><table class="mtbl" id="playMoves"></table></div>
@@ -324,6 +381,8 @@
     </div>
   </aside>
 </main>
+
+<div class="scrim m-only" id="scrim"></div>
 
 <div class="backdrop" id="mPromo">
   <div class="modal">
@@ -847,7 +906,10 @@ function renderAll() {
   $("botTurn").classList.toggle("on", tab === "play" && !game.isGameOver() && game.turn() === botC);
 
   const caps = computeCaptured(getDisplayMeta().fen);
-  const drawCaps = (id, arr) => { $(id).innerHTML = arr.map((ch) => `<img src="${URI[fenKey(ch)]}"/>`).join(""); };
+  const drawCaps = (id, arr) => {
+    $(id).innerHTML = arr.map((ch) => `<img src="${URI[fenKey(ch)]}"/>`).join("");
+    $(id).classList.toggle("many", arr.length > 8);
+  };
   drawCaps("topCaps", topC === "w" ? caps.byW : caps.byB);
   drawCaps("botCaps", botC === "w" ? caps.byW : caps.byB);
 
@@ -1011,6 +1073,7 @@ async function runAiMove(elo, style, ms) {
   }
 }
 
+let revEngines = [];
 async function runGameReview() {
   const hist = game.history({ verbose: true });
   if (!hist.length) { toast("Belum ada langkah untuk dianalisis."); return; }
@@ -1032,21 +1095,15 @@ async function runGameReview() {
 
   const posRes = [];
   const total = fens.length;
-  for (let i = 0; i < total; i++) {
-    if (revCancel) { $("mProg").classList.remove("on"); toast("Analisis dibatalkan."); return; }
-    const pct = Math.round((i / total) * 100);
-    $("progFill").style.width = pct + "%"; $("progPct").textContent = pct + "%";
-    $("progCnt").textContent = `${i} / ${total}`;
-    $("progLbl").textContent = i === 0 ? "Menganalisis posisi awal..." : `Langkah ${Math.floor((i-1)/2)+1}${i%2===0?"...":"."} ${hist[i-1].san}`;
-
+  let next = 0, done = 0;
+  const analysePos = async (eng, i) => {
     const tmp = new Chess(fens[i]);
     if (tmp.isGameOver()) {
       let wpW = 50, cpW = 0, ev = "0.0";
       if (tmp.isCheckmate()) { wpW = tmp.turn() === "w" ? 0 : 100; cpW = wpW ? 10000 : -10000; ev = wpW ? "1-0" : "0-1"; }
-      posRes.push({ wpWhite: wpW, cpWhite: cpW, evalStr: ev, lines: [] });
-      continue;
+      return { wpWhite: wpW, cpWhite: cpW, evalStr: ev, lines: [] };
     }
-    const r = await sf.analyse(fens[i], { depth, multipv: 3 });
+    const r = await eng.analyse(fens[i], { depth, multipv: 3 });
     const lines = r.lines.map((l) => {
       const ev = evalFromLine(l, tmp.turn());
       const first = l.pv[0];
@@ -1058,8 +1115,35 @@ async function runGameReview() {
       };
     });
     const top = lines[0] || { wpWhite: 50, cpWhite: 0, evalStr: "0.0" };
-    posRes.push({ wpWhite: top.wpWhite, cpWhite: top.cpWhite, evalStr: top.evalStr, lines });
+    return { wpWhite: top.wpWhite, cpWhite: top.cpWhite, evalStr: top.evalStr, lines };
+  };
+  const lane = async (eng) => {
+    while (next < total && !revCancel) {
+      const i = next++;
+      $("progLbl").textContent = i === 0 ? "Menganalisis posisi awal..." : `Langkah ${Math.floor((i-1)/2)+1}${i%2===0?"...":"."} ${hist[i-1].san}`;
+      posRes[i] = await analysePos(eng, i);
+      const pct = Math.round((++done / total) * 100);
+      $("progFill").style.width = pct + "%"; $("progPct").textContent = pct + "%";
+      $("progCnt").textContent = `${done} / ${total}`;
+    }
+  };
+  // Maks. 3 engine, sisakan satu inti CPU supaya layar tetap responsif.
+  const extras = Array.from({ length: Math.max(0, Math.min(3, (navigator.hardwareConcurrency || 2) - 1) - 1) }, () => new StockfishClient());
+  revEngines = [sf, ...extras];
+  try {
+    const mainLane = lane(sf);
+    await Promise.all([mainLane, ...extras.map(async (e) => {
+      // Engine tambahan yang gagal/terlambat dimuat dilewati; sf tetap menyelesaikan semuanya.
+      try { await Promise.race([e.init(), mainLane.then(() => { throw new Error("selesai"); })]); } catch { return; }
+      await lane(e);
+    })]);
+  } catch (err) {
+    revCancel = true; sf.stop();
+    $("mProg").classList.remove("on"); toast("Analisis gagal: " + err.message); return;
+  } finally {
+    for (const e of extras) e.worker?.terminate();
   }
+  if (revCancel) { $("mProg").classList.remove("on"); toast("Analisis dibatalkan."); return; }
 
   const moves = [], wAccs = [], bAccs = [], wWps = [], bWps = [], wCpls = [], bCpls = [];
   const cnt = { w: Object.fromEntries(Object.keys(META).map((k) => [k, 0])), b: Object.fromEntries(Object.keys(META).map((k) => [k, 0])) };
@@ -1193,14 +1277,25 @@ function switchTab(t) {
   tab = t; if (t === "review") { aiLoop = false; $("btnAiToggle").textContent = "▶️ Mulai"; } else stopReplay();
   $("tabPlayBtn").classList.toggle("on", t === "play"); $("tabRevBtn").classList.toggle("on", t === "review");
   $("panePlay").classList.toggle("on", t === "play"); $("paneRev").classList.toggle("on", t === "review");
+  document.body.classList.toggle("review", t === "review");
+  $("btnUndo").disabled = $("btnHint").disabled = $("btnMenu").disabled = (t === "review");
+  $("btnBarRev").innerHTML = t === "review" ? "<span>⚔️</span> Main" : "<span>📊</span> Review";
   renderAll();
 }
 
 $("tabPlayBtn").onclick = () => switchTab("play");
 $("tabRevBtn").onclick = () => switchTab("review");
 $("btnQuickRev").onclick = () => { switchTab("review"); if (!report) runGameReview(); };
+$("btnBarRev").onclick = () => {
+  if (tab === "review") switchTab("play");
+  else if (game.isGameOver()) $("btnQuickRev").click();
+  else switchTab("review");
+};
+const setMenu = (on) => document.body.classList.toggle("menu", on);
+$("btnMenu").onclick = () => setMenu(true);
+$("btnMenuClose").onclick = $("scrim").onclick = () => setMenu(false);
 $("btnRunRev").onclick = runGameReview;
-$("btnCancelRev").onclick = () => { revCancel = true; sf.stop(); };
+$("btnCancelRev").onclick = () => { revCancel = true; for (const e of revEngines) e.stop(); };
 $("btnFlip").onclick = () => { flipped = !flipped; renderAll(); };
 $("chkArrows").onchange = renderBoard;
 
@@ -1244,7 +1339,7 @@ $("humanCol").onchange = () => { flipped = ($("humanCol").value === "b"); render
 $("aiElo").onchange = $("aiStyle").onchange = () => renderAll();
 $("btnAiToggle").onclick = () => {
   if (aiLoop) { aiLoop = false; clearTimeout(aiTimer); $("btnAiToggle").textContent = "▶️ Mulai"; }
-  else { if (game.isGameOver()) $("btnNew").click(); aiLoop = true; $("btnAiToggle").textContent = "⏸️ Jeda"; maybeAiTurn(); }
+  else { setMenu(false); if (game.isGameOver()) $("btnNew").click(); aiLoop = true; $("btnAiToggle").textContent = "⏸️ Jeda"; maybeAiTurn(); }
 };
 $("navStart").onclick = () => jumpRev(0);
 $("navPrev").onclick = () => jumpRev(revPly - 1);
@@ -1262,7 +1357,7 @@ $("evalChart").addEventListener("pointerdown", (e) => {
   const r = e.target.getBoundingClientRect();
   jumpRev(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * report.moves.length));
 });
-$("btnPgn").onclick = () => { $("pgnTxt").value = ""; $("mPgn").classList.add("on"); };
+$("btnPgn").onclick = () => { setMenu(false); $("pgnTxt").value = ""; $("mPgn").classList.add("on"); };
 document.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => $(b.dataset.close).classList.remove("on"));
 $("btnPickPgn").onclick = () => $("pgnFile").click();
 $("pgnFile").onchange = async (e) => {
